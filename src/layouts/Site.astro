@@ -12,6 +12,7 @@ const nav = [
   { href: `${BASE}/blog/`, label: 'Blog', key: 'blog' },
   { href: `${BASE}/tarifs/`, label: 'Tarifs', key: 'tarifs' },
 ];
+const CF_BEACON = import.meta.env.PUBLIC_CF_BEACON_TOKEN;
 ---
 <!doctype html>
 <html lang="fr" data-base={BASE}>
@@ -104,5 +105,8 @@ const nav = [
       import '../scripts/sync.js';
       import '../scripts/search-box.js';
     </script>
+    {CF_BEACON && (
+      <script defer is:inline src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: CF_BEACON })}></script>
+    )}
   </body>
 </html>

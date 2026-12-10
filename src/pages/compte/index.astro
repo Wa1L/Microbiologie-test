@@ -14,6 +14,7 @@ import Site from '../../layouts/Site.astro';
       <div class="mk-btns" style="margin-top:28px">
         <a class="mk-btn" id="acc-continue" href="#">Continuer à étudier</a>
         <a class="mk-btn ghost" id="acc-sub" href="#">S'abonner / renouveler</a>
+        <a class="mk-btn ghost" id="acc-dev" href="#">📱 Mes appareils</a>
         <button class="mk-btn ghost" id="acc-logout" type="button" style="cursor:pointer;font:inherit;font-weight:700">Se déconnecter</button>
       </div>
     </div>
@@ -24,6 +25,7 @@ import Site from '../../layouts/Site.astro';
     const PLANS: Record<string, string> = { fiches: 'Fiches de cours', cas: 'Cas cliniques', pack: 'Pack complet', pass_dems: 'Pass DEMS Microbiologie' };
     ($('acc-continue') as HTMLAnchorElement).href = BASE + 'cases/';
     ($('acc-sub') as HTMLAnchorElement).href = BASE + 'abonnement/';
+    ($('acc-dev') as HTMLAnchorElement).href = BASE + 'appareils/';
 
     (async () => {
       const { data } = await sb.auth.getSession();

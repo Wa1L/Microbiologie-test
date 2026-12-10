@@ -1,0 +1,76 @@
+---
+import Site from '../../layouts/Site.astro';
+---
+<Site title="Mes appareils" description="Appareils connectés à votre compte MicroClinic.">
+  <meta name="robots" content="noindex" slot="head" />
+  <section class="mk-section">
+    <div class="mk-wrap" style="max-width:720px">
+      <h1 class="mk-h2">Mes appareils</h1>
+      <p class="mk-sub" id="dv-sub">Vérification…</p>
+      <div id="dv-list"></div>
+      <p class="dv-note">Un abonnement peut être utilisé sur <b>2 appareils</b> (par exemple un téléphone et un ordinateur).
+        Un appareil inutilisé pendant 30 jours libère sa place automatiquement. Vous pouvez retirer un appareil vous-même
+        une fois par semaine. Besoin d'aide ? Écrivez-nous depuis la page de votre compte.</p>
+    </div>
+  </section>
+  <style>
+    .dv-row { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+    .dv-row .ic { font-size: 24px; }
+    .dv-row div { flex: 1; }
+    .dv-row b { display: block; }
+    .dv-row small { color: var(--text-3); }
+    .dv-row .here { color: var(--green); font-weight: 700; font-size: 13px; }
+    .dv-row button { border: 1px solid var(--border-strong); background: var(--card); color: var(--red); border-radius: 8px; padding: 7px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+    .dv-note { color: var(--text-3); font-size: 13.5px; margin-top: 20px; }
+    .dv-warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+    [data-theme="dark"] .dv-warn { background: rgba(217,119,6,.12); border-color: rgba(217,119,6,.4); color: #fbbf24; }
+  </style>
+  <script>
+    import { sb, BASE, deviceId, setAccessCookie } from '../../scripts/supabase-client.js';
+    import { el, fdate } from '../../scripts/ui.js';
+    const params = new URLSearchParams(location.search);
+    const raw = params.get('next') || '';
+    const next = /^\/(?!\/)[\w\-\/.%?=&]*$/.test(raw) ? raw : '';
+    const limited = params.get('limit') === '1';
+    const sub = document.getElementById('dv-sub')!, list = document.getElementById('dv-list')!;
+
+    (async () => {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return location.replace(BASE + 'connexion/?next=' + encodeURIComponent(location.pathname + location.search));
+      setAccessCookie(data.session);
+      const me = deviceId();
+      // simple oubli du cookie d'appareil : on repart directement vers la page demandée
+      if (next && !limited) return location.replace(next);
+      await render(me);
+    })();
+
+    async function render(me: string) {
+      const { data: rows, error } = await sb.from('user_devices').select('device_id, label, first_seen, last_seen').order('last_seen', { ascending: false });
+      list.textContent = '';
+      if (error) { sub.textContent = 'Impossible de charger vos appareils.'; return; }
+      const here = (rows || []).some((r) => r.device_id === me);
+      sub.textContent = (rows || []).length + ' / 2 appareils utilisés.';
+      if (limited && !here) {
+        list.append(el('div', { class: 'dv-warn' }, 'Votre compte est déjà utilisé sur 2 appareils. Pour lire sur celui-ci, retirez un des appareils ci-dessous.'));
+      }
+      for (const r of rows || []) {
+        const isMe = r.device_id === me;
+        list.append(el('div', { class: 'dv-row' },
+          el('span', { class: 'ic' }, /Android|iPhone/.test(r.label || '') ? '📱' : '💻'),
+          el('div', {}, el('b', {}, r.label || 'Appareil'), el('small', {}, 'ajouté le ' + fdate(r.first_seen) + ' · dernière utilisation le ' + fdate(r.last_seen))),
+          isMe ? el('span', { class: 'here' }, 'Cet appareil') : el('button', { type: 'button', onclick: () => remove(r.device_id, me) }, 'Retirer'),
+        ));
+      }
+      if (!(rows || []).length) list.append(el('p', { class: 'mk-sub' }, 'Aucun appareil enregistré pour le moment.'));
+      if (limited && next) list.append(el('p', {}, el('a', { class: 'mk-btn', href: next }, 'Réessayer d\'ouvrir la page')));
+    }
+
+    async function remove(id: string, me: string) {
+      if (!confirm('Retirer cet appareil ? Vous ne pourrez plus en retirer un autre pendant 7 jours.')) return;
+      const { error } = await sb.rpc('remove_device', { p_device: id });
+      if (error) { alert(error.message); return; }
+      if (next) { location.replace(next); return; }
+      render(me);
+    }
+  </script>
+</Site>

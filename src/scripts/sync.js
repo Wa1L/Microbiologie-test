@@ -17,6 +17,13 @@
   });
   if (!hasSession) return;
 
+  // cookie d'appareil (lu par le Worker) — même logique que deviceId() dans supabase-client.js
+  try {
+    var dev = localStorage.getItem('mc_device');
+    if (!dev || !/^[0-9a-f-]{36}$/.test(dev)) { dev = crypto.randomUUID(); origSet.call(localStorage, 'mc_device', dev); }
+    if (document.cookie.indexOf('mc_dev=' + dev) === -1) document.cookie = 'mc_dev=' + dev + '; Path=/; Max-Age=63072000; Secure; SameSite=Lax';
+  } catch (e) {}
+
   var TS = 'ccm_sync_ts', DIRTY = 'ccm_sync_dirty', USER = 'ccm_sync_user';
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { origSet.call(localStorage, k, v); } catch (e) {} }

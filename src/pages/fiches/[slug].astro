@@ -28,4 +28,11 @@ const plainTitle = fiche.data.title.replace(/<[^>]+>/g, '');
   <p class="no-print" style="text-align:center;color:var(--text-3);font-size:12.5px;margin-top:18px">
     Fiche de systématique — DEMS Microbiologie · {AUTHOR}
   </p>
+<script is:inline define:vars={{ ficheId: fiche.id }}>
+  try {
+    var r = JSON.parse(localStorage.getItem('ccm_fiche_recent') || '[]').filter(function (x) { return x.id !== ficheId; });
+    r.unshift({ id: ficheId, ts: Date.now() });
+    localStorage.setItem('ccm_fiche_recent', JSON.stringify(r.slice(0, 200)));
+  } catch (e) {}
+</script>
 </Base>

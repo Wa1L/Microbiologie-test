@@ -4,12 +4,14 @@ import Site from '../../layouts/Site.astro';
 <Site title="Administration" description="Espace d'administration MicroClinic.">
   <meta name="robots" content="noindex, nofollow" slot="head" />
   <section class="mk-section">
-    <div class="mk-wrap" style="max-width:980px">
-      <h1 class="mk-h2">Administration · Paiements</h1>
+    <div class="mk-wrap" style="max-width:1080px">
+      <h1 class="mk-h2">Administration</h1>
       <p class="mk-sub" id="adm-sub">Vérification de l'accès…</p>
       <div class="adm-tabs" id="adm-tabs" hidden>
-        <button type="button" class="on" data-tab="pending">En attente</button>
-        <button type="button" data-tab="done">Traitées</button>
+        <button type="button" class="on" data-tab="stats">Tableau de bord</button>
+        <button type="button" data-tab="pending">Paiements en attente <span id="adm-badge"></span></button>
+        <button type="button" data-tab="done">Traités</button>
+        <button type="button" data-tab="users">Comptes & accès</button>
       </div>
       <div id="adm-list"></div>
     </div>
@@ -29,6 +31,29 @@ import Site from '../../layouts/Site.astro';
     .adm-row button.no { color: var(--red); }
     .adm-row button[disabled] { opacity: .5; cursor: not-allowed; }
     .adm-row .warn { color: var(--amber); }
+    .adm-tabs { flex-wrap: wrap; }
+    #adm-badge:not(:empty) { background: var(--red); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
+    .kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-bottom: 18px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+    .kpi b { display: block; font-size: 26px; letter-spacing: -.02em; }
+    .kpi span { color: var(--text-3); font-size: 13px; font-weight: 600; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    .panel h3 { margin: 0 0 12px; font-size: 16px; }
+    .bars { display: flex; align-items: flex-end; gap: 8px; height: 170px; }
+    .bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+    .bars i { display: block; width: 100%; max-width: 40px; background: var(--grad); border-radius: 6px 6px 0 0; min-height: 2px; }
+    .bars small { font-size: 11px; color: var(--text-3); }
+    .bars em { font-style: normal; font-size: 10.5px; color: var(--text-2); font-weight: 700; }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .tbl td, .tbl th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    .tbl th { font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+    .tbl button, .grant button, .usr-search button { border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .usr-search { display: flex; gap: 8px; margin-bottom: 14px; }
+    .usr-search input, .grant select, .grant input { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; }
+    .usr-search input { flex: 1; }
+    .grant { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .grant button.ok { background: var(--green); color: #fff; border: 0; }
+    .muted { color: var(--text-3); font-size: 13px; }
   </style>
 
   <script>
@@ -37,9 +62,11 @@ import Site from '../../layouts/Site.astro';
     const sub = document.getElementById('adm-sub')!;
     const list = document.getElementById('adm-list')!;
     const tabs = document.getElementById('adm-tabs')!;
-    let tab = 'pending';
+    let tab = 'stats';
 
     async function load() {
+      if (tab === 'stats') return loadStats();
+      if (tab === 'users') return loadUsers();
       list.textContent = 'Chargement…';
       let q = sb.from('payment_requests').select('id, user_id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at, reviewed_at');
       q = tab === 'pending' ? q.eq('status', 'pending').order('created_at', { ascending: true }) : q.neq('status', 'pending').order('reviewed_at', { ascending: false }).limit(50);
@@ -73,6 +100,101 @@ import Site from '../../layouts/Site.astro';
       }
     }
 
+    async function loadStats() {
+      list.textContent = 'Chargement…';
+      const { data: st, error } = await sb.rpc('admin_stats');
+      if (error) { list.textContent = 'Statistiques indisponibles : exécutez supabase/04-admin-appareils.sql dans Supabase.'; return; }
+      const badge = document.getElementById('adm-badge')!;
+      badge.textContent = st.pending_with_receipt ? String(st.pending_with_receipt) : '';
+      list.textContent = '';
+      const kpi = (v: any, l: string) => el('div', { class: 'kpi' }, el('b', {}, v), el('span', {}, l));
+      list.append(el('div', { class: 'kpis' },
+        kpi(st.subscribers, 'abonnés actifs'),
+        kpi(da(st.revenue_month), 'encaissé ce mois-ci'),
+        kpi(da(st.revenue_total), 'encaissé au total'),
+        kpi(st.pending_with_receipt + ' / ' + st.pending, 'reçus à vérifier / demandes en attente'),
+        kpi(st.users, 'comptes créés'),
+        kpi('+' + st.users_30d, 'nouveaux comptes (30 j)'),
+      ));
+      const plans = Object.entries(st.by_plan || {});
+      list.append(el('div', { class: 'panel' }, el('h3', {}, 'Abonnés par formule'),
+        plans.length ? el('div', { class: 'kpis', style: 'margin:0' }, plans.map(([k, v]) => kpi(v, PLAN_LABELS[k] || k))) : el('p', { class: 'muted' }, 'Aucun abonné actif pour l\'instant.')));
+      const max = Math.max(1, ...st.revenue_by_month.map((m: any) => m.da));
+      const months = st.revenue_by_month.map((m: any) => {
+        const d = new Date(m.m + '-01T00:00:00');
+        return el('div', { title: da(m.da) },
+          el('em', {}, m.da ? Math.round(m.da / 1000) + 'k' : ''),
+          el('i', { style: `height:${Math.round(m.da / max * 130)}px` }),
+          el('small', {}, d.toLocaleDateString('fr-FR', { month: 'short' })));
+      });
+      list.append(el('div', { class: 'panel' }, el('h3', {}, 'Revenus par mois (12 derniers mois)'), el('div', { class: 'bars' }, months)));
+      const exp = st.expiring || [];
+      list.append(el('div', { class: 'panel' }, el('h3', {}, 'Abonnements qui expirent dans les 10 jours'),
+        exp.length ? el('table', { class: 'tbl' },
+          el('tr', {}, el('th', {}, 'Compte'), el('th', {}, 'Formule'), el('th', {}, 'Fin'), el('th', {}, '')),
+          exp.map((x: any) => el('tr', {}, el('td', {}, x.email), el('td', {}, PLAN_LABELS[x.plan] || x.plan), el('td', {}, fdate(x.ends_at)),
+            el('td', {}, el('a', { href: 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre abonnement MicroClinic expire bientôt') }, '✉️ Relancer'))))
+        ) : el('p', { class: 'muted' }, 'Aucun abonnement n\'expire bientôt.')));
+    }
+
+    async function loadUsers(q = '') {
+      list.textContent = '';
+      const input = el('input', { type: 'search', placeholder: 'Rechercher un e-mail…', value: q }) as HTMLInputElement;
+      const go = () => loadUsers(input.value.trim());
+      input.addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'Enter') go(); });
+      list.append(el('div', { class: 'usr-search' }, input, el('button', { type: 'button', onclick: go }, 'Rechercher')));
+      const out = el('div', {}, 'Chargement…');
+      list.append(out);
+      const { data: users, error } = await sb.rpc('admin_find_users', { q });
+      if (error) { out.textContent = 'Indisponible : exécutez supabase/04-admin-appareils.sql dans Supabase.'; return; }
+      out.textContent = '';
+      if (!users.length) { out.append(el('p', { class: 'muted' }, 'Aucun compte trouvé.')); return; }
+      for (const u of users) out.append(userCard(u));
+    }
+
+    function userCard(u: any) {
+      const subs = el('div', { class: 'muted' }, 'Abonnements : chargement…');
+      const plan = el('select', {}, Object.entries(PLAN_LABELS).map(([k, v]) => el('option', { value: k }, v))) as HTMLSelectElement;
+      plan.value = 'pack';
+      const days = el('select', {}, [[7, '7 jours (essai)'], [30, '1 mois'], [90, '3 mois'], [183, '6 mois'], [365, '1 an']].map(([d, l]) => el('option', { value: d }, l))) as HTMLSelectElement;
+      days.value = '30';
+      const note = el('input', { type: 'text', placeholder: 'Note (ex. paiement en espèces)', maxlength: 300 }) as HTMLInputElement;
+      async function refresh() {
+        const { data } = await sb.rpc('admin_user_subscriptions', { uid: u.id });
+        subs.textContent = '';
+        const rows = (data || []).filter((s: any) => s.status === 'active' && new Date(s.ends_at) > new Date());
+        if (!rows.length) { subs.append('Aucun abonnement actif.'); return; }
+        subs.append(el('table', { class: 'tbl' }, rows.map((s: any) => el('tr', {},
+          el('td', {}, PLAN_LABELS[s.plan] || s.plan), el('td', {}, 'jusqu\'au ' + fdate(s.ends_at)),
+          el('td', {}, el('button', { type: 'button', onclick: async () => {
+            if (!confirm('Retirer cet accès (' + (PLAN_LABELS[s.plan] || s.plan) + ') ?')) return;
+            const { error } = await sb.rpc('admin_revoke', { sub: s.id });
+            if (error) alert(error.message); else refresh();
+          } }, 'Retirer'))))));
+      }
+      refresh();
+      return el('div', { class: 'adm-row' },
+        el('div', { class: 'top' }, el('span', {}, u.email), el('span', { class: 'muted' }, 'inscrit le ' + fdate(u.created_at) + ' · ' + u.devices + ' appareil' + (u.devices > 1 ? 's' : ''))),
+        subs,
+        el('div', { class: 'grant' }, plan, days, note,
+          el('button', { type: 'button', class: 'ok', onclick: async (e: Event) => {
+            const b = e.currentTarget as HTMLButtonElement;
+            if (!confirm(`Accorder ${PLAN_LABELS[plan.value]} pour ${days.options[days.selectedIndex].text} à ${u.email} ?`)) return;
+            b.disabled = true;
+            const { data, error } = await sb.rpc('admin_grant', { uid: u.id, p_plan: plan.value, p_days: +days.value, p_note: note.value || null });
+            b.disabled = false;
+            if (error) { alert(error.message); return; }
+            note.value = ''; refresh(); alert('Accès accordé jusqu\'au ' + fdate(data));
+          } }, '+ Accorder / prolonger'),
+          el('button', { type: 'button', onclick: async () => {
+            if (!confirm('Réinitialiser les appareils de ' + u.email + ' ? (il pourra se reconnecter sur 2 nouveaux appareils)')) return;
+            const { error } = await sb.rpc('admin_reset_devices', { uid: u.id });
+            if (error) alert(error.message); else { alert('Appareils réinitialisés.'); loadUsers(u.email); }
+          } }, '📱 Réinitialiser les appareils'),
+        ),
+      );
+    }
+
     async function viewReceipt(path: string) {
       const w = window.open('', '_blank');
       const { data, error } = await sb.storage.from('receipts').createSignedUrl(path, 300);
@@ -104,6 +226,7 @@ import Site from '../../layouts/Site.astro';
       const { data: ok } = await sb.rpc('is_admin');
       if (!ok) { sub.textContent = 'Accès réservé aux administrateurs.'; return; }
       sub.textContent = 'Vérifiez chaque reçu (montant + référence) avant de valider. La validation active ou prolonge l\'abonnement automatiquement.';
+      if (location.hash === '#pending') { tab = 'pending'; tabs.querySelectorAll<HTMLButtonElement>('button').forEach((x) => x.classList.toggle('on', x.dataset.tab === 'pending')); }
       tabs.hidden = false;
       load();
     })();

@@ -5,10 +5,12 @@
   // Adresse publique *.workers.dev activée (en attendant un nom de domaine)
   "workers_dev": true,
   "main": "worker/index.js",
+  // garde les variables définies dans le tableau de bord Cloudflare lors des déploiements
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     // Seules ces routes passent par le Worker (contrôle d'abonnement) ; le reste est servi directement
-    "run_worker_first": ["/cases/*", "/fiches/*", "/data/search-index.json"]
+    "run_worker_first": ["/cases/*", "/fiches/*", "/data/search-index.json", "/api/*"]
   }
 }

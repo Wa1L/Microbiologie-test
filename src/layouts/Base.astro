@@ -28,6 +28,7 @@ const topNav = [
 ];
 const isActive = (href: string, key: string) =>
   key === active || (href !== `${BASE}/` && current.startsWith(href));
+const CF_BEACON = import.meta.env.PUBLIC_CF_BEACON_TOKEN;
 ---
 
 <!doctype html>
@@ -124,5 +125,8 @@ const isActive = (href: string, key: string) =>
       import '../scripts/search-box.js';
       import '../scripts/sync.js';
     </script>
+    {CF_BEACON && (
+      <script defer is:inline src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: CF_BEACON })}></script>
+    )}
   </body>
 </html>

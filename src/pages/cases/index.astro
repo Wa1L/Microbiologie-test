@@ -1,45 +1,145 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { parts, BASE, caseUrl, caseLabel } from '../../lib/structure';
+import { parts, BASE, caseUrl, caseLabel, totalCases } from '../../lib/structure';
+import { isFreeCase } from '../../lib/access.js';
 ---
 <Base title="Cas cliniques" active="cases" page="cases" width="wide">
-  <script define:vars={{ totalCases: parts.reduce((n, p) => n + p.count, 0) }}>
-    document.body.setAttribute('data-total-cases', totalCases);
-  </script>
+  <div class="lib-head">
+    <div>
+      <h1 class="page-title">Cas cliniques</h1>
+      <p class="page-lede">{totalCases} cas corrigés, classés par partie et par chapitre. Ouvrez un chapitre ou tapez directement un numéro de cas.</p>
+    </div>
+    <a class="btn btn-primary" id="cx-next" href="#" hidden>▶ Continuer</a>
+  </div>
 
-  <h1 class="page-title grad">📚 Cas cliniques</h1>
-  <p class="page-lede">
-    {parts.reduce((n, p) => n + p.count, 0)} cas classés par partie et par chapitre.
-    Les <b>✔</b> indiquent les cas terminés, les <b>★</b> vos favoris — tout est enregistré dans votre navigateur.
-  </p>
+  <div class="lib-tools">
+    <div class="lib-search">
+      <span aria-hidden="true">🔍</span>
+      <input id="cx-q" type="search" placeholder="Chapitre ou n° de cas (ex. 14.2, urinaires, méningites…)" autocomplete="off" aria-label="Filtrer les cas" />
+      <span class="lib-count" id="cx-count">{totalCases}</span>
+    </div>
+    <div class="lib-chips" role="group" aria-label="Statut">
+      <button type="button" class="lchip on" data-st="">Tous</button>
+      <button type="button" class="lchip" data-st="todo">○ À faire</button>
+      <button type="button" class="lchip" data-st="fav">★ À revoir</button>
+      <button type="button" class="lchip" data-st="done">✔ Terminés</button>
+      <button type="button" class="lchip" data-st="free">🎁 Gratuits</button>
+    </div>
+  </div>
+
+  <div class="part-tabs" role="tablist">
+    <button type="button" class="ptab on" data-part="" role="tab">Toutes <span>{totalCases}</span></button>
+    {parts.map((p) => (
+      <button type="button" class="ptab" data-part={p.slug} role="tab">{p.icon} {p.title} <span>{p.count}</span></button>
+    ))}
+  </div>
 
   {parts.map((p) => (
-    <section id={p.slug} style="margin-top:14px">
-      <div class="chap-header" style="margin-top:44px">
-        <h2 class="page-title" style="font-size:26px">{p.icon} {p.roman} · {p.title}</h2>
-        <span class="chip">{p.count} cas</span>
-      </div>
-
+    <section class="cx-part" id={p.slug} data-part={p.slug}>
+      <h2 class="cx-part-h">{p.icon} {p.roman} · {p.title}</h2>
       {p.chapters.map((c) => (
-        <div>
-          <div class="chap-header">
-            <h3 style="font-size:17px;font-weight:750;margin:0">{c.title}</h3>
-            <span class="chip plain">{c.count} cas</span>
-          </div>
+        <details class="cx-chap" data-chap={`${p.slug}/${c.slug}`} data-q={`${c.title} ${p.title}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')}>
+          <summary>
+            <span class="cx-title">{c.title}</span>
+            <span class="cx-meta"><span class="cx-done">0</span> / {c.count}</span>
+            <span class="cx-bar"><i></i></span>
+            <span class="cx-arrow">▾</span>
+          </summary>
           <div class="case-grid">
             {c.cases.map((f) => {
               const url = caseUrl(`cases/${p.slug}/${c.slug}/${f}.md`);
+              const free = isFreeCase(p.slug, c.slug, f);
               return (
-                <a class="case-tile" href={url} data-case={url}>
+                <a class="case-tile" href={url} data-case={url} data-num={caseLabel(f).replace('Cas ', '')} data-free={free ? '1' : ''}>
                   <span class="ct-num">{caseLabel(f).replace('Cas ', '')}</span>
                   {caseLabel(f)}
+                  {free ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés">🔒</span>}
                   <span class="ct-status"></span>
                 </a>
               );
             })}
           </div>
-        </div>
+          <a class="cx-open" href={`${BASE}/cases/${p.slug}/${c.slug}/`}>Voir la page du chapitre →</a>
+        </details>
       ))}
     </section>
   ))}
+  <div class="lib-empty" id="cx-empty" hidden>Aucun cas ne correspond à ces filtres.</div>
+
+  <script is:inline>
+    (function () {
+      function read(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
+      function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+      var prog = read('ccm_progress_v1'), fav = read('ccm_fav_v1');
+      function has(store, url) { for (var k in store) { if (k.slice(-url.length) === url) return true; } return false; }
+      var tiles = Array.prototype.slice.call(document.querySelectorAll('.cx-chap .case-tile'));
+      tiles.forEach(function (t) { t._done = has(prog, t.dataset.case); t._fav = has(fav, t.dataset.case); });
+
+      // progression par chapitre + premier cas à faire
+      var next = null;
+      document.querySelectorAll('.cx-chap').forEach(function (ch) {
+        var ts = ch.querySelectorAll('.case-tile'), d = 0;
+        ts.forEach(function (t) { if (t._done) d++; else if (!next) next = t; });
+        ch.querySelector('.cx-done').textContent = d;
+        ch.querySelector('.cx-bar i').style.width = (ts.length ? d / ts.length * 100 : 0) + '%';
+        if (d === ts.length && d) ch.classList.add('complete');
+      });
+      var nb = document.getElementById('cx-next');
+      if (next && Object.keys(prog).length) { nb.href = next.href; nb.textContent = '▶ Continuer : Cas ' + next.dataset.num; nb.hidden = false; }
+
+      var state = { part: '', st: '' };
+      var q = document.getElementById('cx-q');
+      function apply() {
+        var raw = q.value.trim(), nq = norm(raw), n = 0;
+        var numQ = /^\d+([.,]\d*)?$/.test(raw) ? raw.replace(',', '.') : '';
+        var filtering = !!(nq || state.st);
+        document.querySelectorAll('.cx-part').forEach(function (sec) {
+          var partOk = !state.part || sec.dataset.part === state.part, secVis = 0;
+          sec.querySelectorAll('.cx-chap').forEach(function (ch) {
+            var chapMatch = !nq || numQ || ch.dataset.q.indexOf(nq) !== -1, vis = 0;
+            ch.querySelectorAll('.case-tile').forEach(function (t) {
+              var ok = partOk && chapMatch;
+              if (ok && numQ) ok = t.dataset.num === numQ || t.dataset.num.indexOf(numQ) === 0;
+              if (ok && state.st === 'todo') ok = !t._done;
+              if (ok && state.st === 'done') ok = t._done;
+              if (ok && state.st === 'fav') ok = t._fav;
+              if (ok && state.st === 'free') ok = t.dataset.free === '1';
+              t.hidden = !ok; if (ok) vis++;
+            });
+            ch.hidden = !vis; secVis += vis; n += vis;
+            if (filtering && vis) ch.open = true;
+          });
+          sec.hidden = !secVis;
+        });
+        document.getElementById('cx-count').textContent = n;
+        document.getElementById('cx-empty').hidden = n > 0;
+        // n° exact : ouvrir directement avec Entrée
+        q.dataset.go = '';
+        if (numQ) { var hit = tiles.filter(function (t) { return t.dataset.num === numQ; })[0]; if (hit) q.dataset.go = hit.href; }
+      }
+      q.addEventListener('input', apply);
+      q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && q.dataset.go) location.href = q.dataset.go; });
+      document.querySelectorAll('.lchip[data-st]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.st = b.dataset.st;
+          document.querySelectorAll('.lchip[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); });
+          if (!state.st && !q.value) document.querySelectorAll('.cx-chap').forEach(function (c) { c.open = false; });
+          apply();
+        });
+      });
+      function selectPart(slug) {
+        state.part = slug;
+        document.querySelectorAll('.ptab').forEach(function (x) { x.classList.toggle('on', x.dataset.part === slug); });
+        apply();
+      }
+      document.querySelectorAll('.ptab').forEach(function (b) {
+        b.addEventListener('click', function () { selectPart(b.dataset.part); history.replaceState(null, '', b.dataset.part ? '#' + b.dataset.part : location.pathname); });
+      });
+      var h = location.hash.slice(1);
+      if (h && document.querySelector('.ptab[data-part="' + h + '"]')) selectPart(h); else apply();
+      addEventListener('hashchange', function () { var x = location.hash.slice(1); if (document.querySelector('.ptab[data-part="' + x + '"]')) selectPart(x); });
+      // ouvrir le chapitre en cours
+      if (next) { var ch = next.closest('.cx-chap'); if (ch && !h) ch.open = true; }
+    })();
+  </script>
 </Base>

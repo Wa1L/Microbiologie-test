@@ -5,47 +5,166 @@ import { BASE } from '../../lib/structure';
 import { isFreeFiche } from '../../lib/access.js';
 
 const fiches = (await getCollection('fiches')).sort((a, b) => a.data.order - b.data.order);
+const strip = (t: string) => t.replace(/<[^>]+>/g, '');
+const norm = (t: string) => strip(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// grandes familles pour les filtres rapides
+const FAMILY: Record<string, string> = {
+  'Bactériologie': 'bact', 'Fondamentale Bactérienne': 'bact',
+  'Virologie': 'virus', 'Techniques de Diagnostic en Virologie': 'virus', 'Chimiothérapie antivirale': 'virus',
+  'Les Antibiotiques': 'atb', 'Vaccination et Sérothérapie': 'atb',
+  'Mycologie': 'myco', 'Parasitologie': 'myco',
+};
+const fam = (g: string) => FAMILY[g] ?? 'synd';
+const FAMILIES = [
+  { k: 'bact', l: 'Bactéries', i: '🧫' }, { k: 'virus', l: 'Virus', i: '🦠' },
+  { k: 'synd', l: 'Infections & syndromes', i: '🩺' }, { k: 'atb', l: 'Antibiotiques & prévention', i: '💊' },
+  { k: 'myco', l: 'Mycologie & parasitologie', i: '🍄' },
+].filter((f) => fiches.some((x) => fam(x.data.part) === f.k));
+const slug = (g: string) => 'g-' + norm(g).replace(/[^a-z0-9]+/g, '-');
+const kind = (t?: string) => /virale/i.test(t ?? '') ? 'Systématique virale' : /bact/i.test(t ?? '') ? 'Systématique bactérienne' : 'Fiche de révision';
+const freeCount = fiches.filter((f) => isFreeFiche(f.id)).length;
 const groups = ['Bactériologie', 'Fondamentale Bactérienne', 'Gastro-Entériques Bactériennes', 'Infections à Staphylococcus', 'Infections Cutanées Bactériennes', 'Infections Urinaires', 'Virologie', 'Infections respiratoires virales', 'Infections virales du SNC', 'Infections bactériennes du SNC', 'Infections cutanées virales', 'Zoonoses Virales', 'Zoonoses Bactériennes', 'Techniques de Diagnostic en Virologie', 'Infections virales néonatales', "Infections chez l'ID et le greffé", 'Chimiothérapie antivirale', 'Infections associées aux soins', 'Infections ostéoarticulaires', 'IST et Infections Génitales', 'Infections Bactérienne Maternofoetale', 'Infections Respiratoires bactériennes', 'Vaccination et Sérothérapie', 'Les Antibiotiques', 'Mix', 'Mycologie', 'Parasitologie', 'Autre'];
 const ICONS = { 'Bactériologie': '🧫', 'Fondamentale Bactérienne': '🧪', 'Gastro-Entériques Bactériennes': '🍽️', 'Infections à Staphylococcus': '🟡', 'Infections Cutanées Bactériennes': '🩸', 'Infections Urinaires': '💧', 'Virologie': '🦠', 'Infections respiratoires virales': '🫁', 'Infections virales du SNC': '🧠', 'Infections bactériennes du SNC': '🤒', 'Infections cutanées virales': '🩹', 'Zoonoses Virales': '🐾', 'Zoonoses Bactériennes': '🐄', 'Techniques de Diagnostic en Virologie': '🔬', 'Infections virales néonatales': '👶', "Infections chez l'ID et le greffé": '🛡️', 'Chimiothérapie antivirale': '💊', 'Infections associées aux soins': '🏥', 'Infections ostéoarticulaires': '🦴', 'IST et Infections Génitales': '🧬', 'Infections Bactérienne Maternofoetale': '🤰', 'Infections Respiratoires bactériennes': '🤧', 'Vaccination et Sérothérapie': '💉', 'Les Antibiotiques': '⚗️', 'Mix': '🔀', 'Mycologie': '🍄', 'Parasitologie': '🪱', 'Autre': '🗂️' };
 ---
-<Base title="Fiches de systématique" active="fiches" page="fiches" width="wide">
-  <h1 class="page-title grad">🗂️ Fiches de systématique</h1>
-  <p class="page-lede">
-    Résumés d'une page A4 par genre microbien — caractères bactériologiques, épidémiologie,
-    clinique, diagnostic, résistance et traitement. Cliquez sur une fiche pour la consulter.
-  </p>
-
-  {fiches.length === 0 && (
-    <div class="fiche-empty">
-      <div class="fe-icon">🗂️</div>
-      <b>Aucune fiche pour l'instant.</b>
+<Base title="Fiches de cours" active="fiches" page="fiches" width="wide">
+  <div class="lib-head">
+    <div>
+      <h1 class="page-title">Fiches de cours</h1>
+      <p class="page-lede">{fiches.length} fiches d'une page : caractères, clinique, diagnostic, résistance et traitement.</p>
     </div>
-  )}
+  </div>
 
-  {groups.map((g) => {
-    const list = fiches.filter((f) => f.data.part === g);
-    if (!list.length) return null;
-    return (
-      <section style="margin-top:30px">
-        <div class="chap-header">
-          <h2 style="font-size:19px;font-weight:800;margin:0">{ICONS[g]} {g}</h2>
-          <span class="chip plain">{list.length} fiche{list.length > 1 ? 's' : ''}</span>
-        </div>
-        <div class="case-grid">
-          {list.map((f) => (
-            <a class="fiche-card" href={`${BASE}/fiches/${f.id}/`}>
-              <div class="fc-thumb">
-                <div class="fc-part">{f.data.part}</div>
-                <div class="fc-title" set:html={f.data.title} />
-              </div>
-              <div class="fc-meta">
-                <span>{f.data.subtitle ?? 'Fiche de révision'}</span>
-                {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés">🔒</span>}
-              </div>
-            </a>
+  <div class="lib-tools" id="lib-tools">
+    <div class="lib-search">
+      <span aria-hidden="true">🔍</span>
+      <input id="lib-q" type="search" placeholder="Filtrer : Neisseria, hépatite, méningite…" autocomplete="off" aria-label="Filtrer les fiches" />
+      <span class="lib-count" id="lib-count">{fiches.length}</span>
+    </div>
+    <div class="lib-chips" role="group" aria-label="Familles">
+      <button type="button" class="lchip on" data-fam="">Toutes</button>
+      {FAMILIES.map((f) => <button type="button" class="lchip" data-fam={f.k}>{f.i} {f.l}</button>)}
+      {freeCount > 0 && <button type="button" class="lchip" data-flag="free">🎁 Gratuites</button>}
+      <button type="button" class="lchip" data-flag="unread">○ Pas encore lues</button>
+    </div>
+  </div>
+
+  <div class="lib-recent" id="lib-recent" hidden>
+    <span class="lr-k">Consultées récemment</span>
+    <div class="lr-list" id="lr-list"></div>
+  </div>
+
+  <div class="lib">
+    <nav class="lib-nav" aria-label="Catégories">
+      {FAMILIES.map((f) => (
+        <div class="ln-fam" data-fam={f.k}>
+          <div class="ln-title">{f.i} {f.l}</div>
+          {groups.filter((g) => fam(g) === f.k && fiches.some((x) => x.data.part === g)).map((g) => (
+            <a href={`#${slug(g)}`} data-sec={slug(g)}>{g}<span>{fiches.filter((x) => x.data.part === g).length}</span></a>
           ))}
         </div>
-      </section>
-    );
-  })}
+      ))}
+    </nav>
+
+    <div class="lib-main">
+      {groups.map((g) => {
+        const list = fiches.filter((f) => f.data.part === g);
+        if (!list.length) return null;
+        return (
+          <section class="lib-sec" id={slug(g)} data-fam={fam(g)}>
+            <h2 class="lib-sec-h">{ICONS[g]} {g} <span class="chip plain">{list.length}</span></h2>
+            <div class="lib-grid">
+              {list.map((f) => (
+                <a class="frow" href={`${BASE}/fiches/${f.id}/`} data-id={f.id}
+                   data-q={norm(`${f.data.title} ${f.data.subtitle ?? ''} ${g} ${f.id.replace(/-/g, ' ')}`)}
+                   data-free={isFreeFiche(f.id) ? '1' : ''}>
+                  <span class="fr-ic">{ICONS[g]}</span>
+                  <span class="fr-txt"><b set:html={f.data.title} /><small>{kind(f.data.subtitle)}</small></span>
+                  <span class="fr-read" title="Déjà consultée">✓</span>
+                  {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés">🔒</span>}
+                </a>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      <div class="lib-empty" id="lib-empty" hidden>Aucune fiche ne correspond. <button type="button" class="btn btn-sm" id="lib-reset">Effacer les filtres</button></div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var q = document.getElementById('lib-q'), count = document.getElementById('lib-count');
+      var rows = Array.prototype.slice.call(document.querySelectorAll('.frow'));
+      var secs = Array.prototype.slice.call(document.querySelectorAll('.lib-sec'));
+      var state = { fam: '', flag: '' };
+      var recent = [];
+      try { recent = JSON.parse(localStorage.getItem('ccm_fiche_recent') || '[]'); } catch (e) {}
+      var read = {}; recent.forEach(function (r) { read[r.id] = 1; });
+      rows.forEach(function (r) { if (read[r.dataset.id]) r.classList.add('is-read'); });
+      function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+      function apply() {
+        var toks = norm(q.value.trim()).split(/\s+/).filter(Boolean), n = 0;
+        secs.forEach(function (sec) {
+          var vis = 0, famOk = !state.fam || sec.dataset.fam === state.fam;
+          sec.querySelectorAll('.frow').forEach(function (r) {
+            var ok = famOk && toks.every(function (t) { return r.dataset.q.indexOf(t) !== -1; });
+            if (ok && state.flag === 'free') ok = r.dataset.free === '1';
+            if (ok && state.flag === 'unread') ok = !read[r.dataset.id];
+            r.hidden = !ok; if (ok) vis++;
+          });
+          sec.hidden = !vis; n += vis;
+          var a = document.querySelector('.lib-nav a[data-sec="' + sec.id + '"]');
+          if (a) a.classList.toggle('off', !vis);
+        });
+        document.querySelectorAll('.ln-fam').forEach(function (f) { f.hidden = !!state.fam && f.dataset.fam !== state.fam; });
+        count.textContent = n;
+        document.getElementById('lib-empty').hidden = n > 0;
+      }
+      q.addEventListener('input', apply);
+      document.querySelectorAll('.lchip').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (b.dataset.flag !== undefined) {
+            state.flag = state.flag === b.dataset.flag ? '' : b.dataset.flag;
+            document.querySelectorAll('.lchip[data-flag]').forEach(function (x) { x.classList.toggle('on', x.dataset.flag === state.flag); });
+          } else {
+            state.fam = b.dataset.fam;
+            document.querySelectorAll('.lchip[data-fam]').forEach(function (x) { x.classList.toggle('on', x === b); });
+          }
+          apply();
+        });
+      });
+      document.getElementById('lib-reset').addEventListener('click', function () {
+        q.value = ''; state = { fam: '', flag: '' };
+        document.querySelectorAll('.lchip').forEach(function (x) { x.classList.toggle('on', x.dataset.fam === ''); });
+        apply();
+      });
+      var p = new URLSearchParams(location.search).get('q');
+      if (p) q.value = p;
+      // consultées récemment
+      if (recent.length) {
+        var list = document.getElementById('lr-list');
+        recent.slice(0, 6).forEach(function (r) {
+          var src = document.querySelector('.frow[data-id="' + r.id + '"]');
+          if (!src) return;
+          var a = document.createElement('a');
+          a.href = src.href; a.className = 'lr-item';
+          a.textContent = src.querySelector('b').textContent;
+          list.appendChild(a);
+        });
+        if (list.children.length) document.getElementById('lib-recent').hidden = false;
+      }
+      apply();
+      // catégorie visible surlignée dans le menu
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (es) {
+          es.forEach(function (e) {
+            if (!e.isIntersecting) return;
+            document.querySelectorAll('.lib-nav a').forEach(function (a) { a.classList.toggle('cur', a.dataset.sec === e.target.id); });
+          });
+        }, { rootMargin: '-30% 0px -60% 0px' });
+        secs.forEach(function (s) { io.observe(s); });
+      }
+      if (window.innerWidth > 760) q.focus({ preventScroll: true });
+    })();
+  </script>
 </Base>
