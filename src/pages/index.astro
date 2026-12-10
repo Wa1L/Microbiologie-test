@@ -1,86 +1,84 @@
 ---
-import Base from '../layouts/Base.astro';
-import { parts, BASE, AUTHOR, totalCases, totalChapters, caseUrl } from '../lib/structure';
+import Site from '../layouts/Site.astro';
+import { getCollection } from 'astro:content';
+import { parts, BASE, AUTHOR, BRAND, TAGLINE, totalCases, caseOrder, caseUrl } from '../lib/structure';
+const fiches = await getCollection('fiches');
+const posts = (await getCollection('blog')).filter((p) => !p.data.draft).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
+const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const sample = caseUrl(caseOrder[0]);
 ---
-<Base title="Accueil" active="home" page="home" width="wide">
-  <script define:vars={{ totalCases }}>
-    document.body.setAttribute('data-total-cases', totalCases);
-  </script>
-
-  <!-- ============================ HERO ============================ -->
-  <section class="hero">
-    <div class="hero-blob b1"></div>
-    <div class="hero-blob b2"></div>
-    <div class="hero-blob b3"></div>
-    <div class="hero-eyebrow">🩺 Résidanat en Algérie</div>
-    <h1 class="hero-title">
-      Les Cas Cliniques
-      <span class="thin">de Microbiologie</span>
-    </h1>
-    <p class="hero-sub">
-      {totalCases} cas cliniques corrigés, tirés d'annales d'examen et enrichis de corrigés
-      détaillés : bactériologie, virologie et résistance aux antibiotiques. Suivez votre
-      progression, épinglez vos cas difficiles et imprimez vos chapitres.
-    </p>
-    <div class="hero-author"><span class="dot"></span> {AUTHOR}</div>
-    <div class="hero-actions">
-      <a class="btn-hero" href={`${BASE}/cases/`}>📚 Commencer les cas</a>
-      <a class="btn-hero ghost" href={`${BASE}/recherche/`}>🔎 Rechercher</a>
-      <a class="btn-hero ghost" href={`${BASE}/fiches/`}>🗂️ Fiches</a>
-    </div>
-    <div class="hero-stats">
-      <div class="hero-stat"><div class="hs-num">{totalCases}</div><div class="hs-label">cas cliniques</div></div>
-      <div class="hero-stat"><div class="hs-num">{parts.length}</div><div class="hs-label">parties</div></div>
-      <div class="hero-stat"><div class="hs-num">{totalChapters}</div><div class="hs-label">chapitres</div></div>
-      <div class="hero-stat"><div class="hs-num">100 %</div><div class="hs-label">corrigés</div></div>
+<Site title={BRAND} active="home">
+  <section class="mk-hero">
+    <div class="mk-wrap">
+      <span class="mk-eyebrow">🔬 {TAGLINE}</span>
+      <h1>La microbiologie clinique, <em>par les cas</em>.</h1>
+      <p class="lead">{totalCases} cas cliniques corrigés, {fiches.length} fiches de systématique et des articles clairs pour préparer le DEMS de microbiologie, par {AUTHOR}.</p>
+      <div class="mk-btns">
+        <a class="mk-btn" href={sample}>Essayer un cas gratuit</a>
+        <a class="mk-btn ghost" href={`${BASE}/tarifs/`}>Voir les tarifs</a>
+      </div>
+      <div class="mk-stats">
+        <div><b>{totalCases}</b><span>cas cliniques</span></div>
+        <div><b>{fiches.length}</b><span>fiches de cours</span></div>
+        <div><b>{parts.length}</b><span>parties</span></div>
+        <div><b>100 %</b><span>corrigés</span></div>
+      </div>
     </div>
   </section>
 
-  <!-- ============================ ACCÈS RAPIDES ============================ -->
-  <div class="quick-row">
-    <a class="quick-card" href={`${BASE}/recherche/`}>
-      <span class="qc-icon">🔎</span>
-      <span class="qc-title">Recherche avancée</span>
-      <span class="qc-sub">Par germe, antibiotique, partie ou chapitre</span>
-    </a>
-    <a class="quick-card" href={`${BASE}/progres/`}>
-      <span class="qc-icon">📊</span>
-      <span class="qc-title">Mes progrès</span>
-      <span class="qc-sub">Cas terminés, favoris à revoir, série 🔥</span>
-    </a>
-    <a class="quick-card" href={`${BASE}/impression/`}>
-      <span class="qc-icon">🖨️</span>
-      <span class="qc-title">Impression PDF</span>
-      <span class="qc-sub">Cas sélectionnés ou chapitre entier</span>
-    </a>
-    <a class="quick-card" href={`${BASE}/fiches/`}>
-      <span class="qc-icon">🗂️</span>
-      <span class="qc-title">Fiches de systématique</span>
-      <span class="qc-sub">Résumés d'une page par genre microbien</span>
-    </a>
-  </div>
-
-  <div id="streak-app"></div>
-
-  <!-- ============================ PARTIES ============================ -->
-  {parts.map((p) => (
-    <section class="part-card" data-part={p.slug} data-total={p.count} id={p.slug}>
-      <div class="pc-head">
-        <div class="pc-icon">{p.icon}</div>
-        <div>
-          <h2 class="pc-title">{p.roman} · {p.title}</h2>
-          <div class="pc-sub">{p.count} cas · {p.chapters.length} chapitre{p.chapters.length > 1 ? 's' : ''}</div>
-        </div>
+  <section class="mk-section">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">Tout pour réviser efficacement</h2>
+      <p class="mk-sub">Du cours au cas pratique, dans un seul endroit.</p>
+      <div class="mk-grid">
+        <a class="mk-card" href={`${BASE}/fiches/`}><span class="ic">🗂️</span><h3>Fiches de cours</h3><p>Une page par genre microbien : caractères, clinique, diagnostic, résistance, traitement.</p></a>
+        <a class="mk-card" href={`${BASE}/cases/`}><span class="ic">📚</span><h3>Cas cliniques corrigés</h3><p>Corrigés masqués pour s'auto-évaluer, par partie et par chapitre.</p></a>
+        <a class="mk-card" href={`${BASE}/recherche/`}><span class="ic">🔎</span><h3>Recherche avancée</h3><p>Retrouvez un germe ou un antibiotique dans tout le contenu.</p></a>
+        <a class="mk-card" href={`${BASE}/progres/`}><span class="ic">📊</span><h3>Suivi de progression</h3><p>Cas terminés, favoris à revoir, série quotidienne.</p></a>
       </div>
-      <div class="pc-chapters">
-        {p.chapters.map((c) => (
-          <a class="chap-chip" href={`${BASE}/cases/${p.slug}/${c.slug}/`}>
-            {c.title}<span class="cc-count">{c.count}</span>
+    </div>
+  </section>
+
+  <section class="mk-section alt">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">Derniers articles</h2>
+      <p class="mk-sub">Des synthèses courtes pour comprendre, pas seulement mémoriser.</p>
+      <div class="mk-grid">
+        {posts.map((p) => (
+          <a class="mk-card" href={`${BASE}/blog/${p.id}/`}>
+            <span class="mk-tag">{p.data.category}</span>
+            <h3>{p.data.title}</h3>
+            <p>{p.data.description}</p>
+            <div class="mk-meta">{fmt(p.data.date)} · {p.data.readingTime} min</div>
           </a>
         ))}
       </div>
-      <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
-      <span class="progress-text">…</span>
-    </section>
-  ))}
-</Base>
+      <a class="mk-more" href={`${BASE}/blog/`}>Tous les articles →</a>
+    </div>
+  </section>
+
+  <section class="mk-section">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">Parcourez le contenu</h2>
+      <div class="mk-grid" style="margin-top:24px">
+        {parts.map((p) => (
+          <a class="mk-card" href={`${BASE}/cases/#${p.slug}`}>
+            <span class="ic">{p.icon}</span><h3>{p.roman} · {p.title}</h3>
+            <p>{p.count} cas · {p.chapters.length} chapitre{p.chapters.length > 1 ? 's' : ''}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section alt">
+    <div class="mk-wrap" style="text-align:center">
+      <h2 class="mk-h2">Prêt à commencer ?</h2>
+      <p class="mk-sub" style="margin:0 auto 24px">Essayez gratuitement, abonnez-vous quand vous voulez.</p>
+      <div class="mk-btns" style="justify-content:center">
+        <a class="mk-btn" href={`${BASE}/tarifs/`}>Voir les tarifs</a>
+        <a class="mk-btn ghost" href={`${BASE}/blog/`}>Lire le blog</a>
+      </div>
+    </div>
+  </section>
+</Site>

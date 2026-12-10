@@ -8,8 +8,8 @@
   --font-sans: "Inter Variable", Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, monospace;
 
-  --violet: #7c3aed;
-  --indigo: #4f46e5;
+  --violet: #0b6bcb;
+  --indigo: #0e4f9c;
   --cyan: #0891b2;
   --teal: #0d9488;
   --pink: #db2777;
@@ -17,9 +17,9 @@
   --green: #059669;
   --red: #dc2626;
 
-  --grad: linear-gradient(135deg, #7c3aed 0%, #4f46e5 55%, #0ea5e9 100%);
-  --grad-soft: linear-gradient(135deg, rgba(124,58,237,.14), rgba(14,165,233,.14));
-  --grad-text: linear-gradient(100deg, #7c3aed, #4f46e5 45%, #0ea5e9);
+  --grad: linear-gradient(135deg, #0e4f9c 0%, #0b6bcb 55%, #14b8a6 100%);
+  --grad-soft: linear-gradient(135deg, rgba(11,107,203,.12), rgba(20,184,166,.14));
+  --grad-text: linear-gradient(100deg, #0e4f9c, #0b6bcb 45%, #0d9488);
 
   --bg: #f4f5fb;
   --bg-soft: #eceef7;
@@ -35,7 +35,7 @@
   --shadow-sm: 0 1px 2px rgba(23,25,60,.06), 0 2px 8px rgba(23,25,60,.05);
   --shadow-md: 0 4px 14px rgba(23,25,60,.09), 0 2px 4px rgba(23,25,60,.05);
   --shadow-lg: 0 12px 34px rgba(64,48,150,.16);
-  --glow: 0 6px 22px rgba(99,72,220,.38);
+  --glow: 0 6px 22px rgba(11,107,203,.34);
   --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px;
   --sidebar-w: 292px;
 }
@@ -55,8 +55,8 @@
   --shadow-sm: 0 1px 3px rgba(0,0,0,.4);
   --shadow-md: 0 6px 18px rgba(0,0,0,.45);
   --shadow-lg: 0 14px 40px rgba(0,0,0,.55);
-  --glow: 0 6px 26px rgba(124,58,237,.45);
-  --grad-soft: linear-gradient(135deg, rgba(124,58,237,.22), rgba(14,165,233,.18));
+  --glow: 0 6px 26px rgba(20,150,220,.4);
+  --grad-soft: linear-gradient(135deg, rgba(11,107,203,.24), rgba(20,184,166,.18));
 }
 
 /* ------------------------------------------------------------ reset */
@@ -79,7 +79,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 button { font-family: inherit; }
 :focus-visible { outline: 2.5px solid var(--violet); outline-offset: 2px; border-radius: 6px; }
 
-::selection { background: rgba(124,58,237,.25); }
+::selection { background: rgba(11,107,203,.25); }
 
 /* scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -438,14 +438,14 @@ button { font-family: inherit; }
   font-family: inherit; font-size: 13.5px; padding: 12px 14px; line-height: 1.55;
   transition: border-color .2s, box-shadow .2s;
 }
-.notes-area:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px rgba(124,58,237,.15); }
+.notes-area:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px rgba(11,107,203,.15); }
 .notes-status { font-size: 11.5px; color: var(--green); font-weight: 700; min-height: 15px; }
 
 /* corrigé */
 details.corrige { border: 1.5px solid var(--violet); border-radius: var(--r-lg); margin: 26px 0; overflow: hidden; background: var(--card); }
 details.corrige .corrige-summary {
   display: flex; align-items: center; gap: 10px; padding: 14px 20px;
-  background: linear-gradient(135deg, rgba(124,58,237,.12), rgba(14,165,233,.12));
+  background: linear-gradient(135deg, rgba(11,107,203,.12), rgba(14,165,233,.12));
   cursor: pointer; user-select: none; font-weight: 750; list-style: none;
   transition: background .2s;
 }
@@ -644,7 +644,7 @@ details.corrige .corrige-body { padding: 4px 20px 8px; }
 .radar { width: 100%; height: auto; }
 .radar-ring { fill: none; stroke: var(--border); stroke-width: 1; }
 .radar-axis { stroke: var(--border); stroke-width: 1; }
-.radar-area { fill: rgba(124,58,237,.18); stroke: var(--violet); stroke-width: 2; stroke-linejoin: round; }
+.radar-area { fill: rgba(11,107,203,.18); stroke: var(--violet); stroke-width: 2; stroke-linejoin: round; }
 [data-theme="dark"] .radar-area { fill: rgba(139,92,246,.3); stroke: #a78bfa; }
 .radar-label { font-size: 10.5px; fill: var(--text-2); font-weight: 650; }
 
@@ -670,7 +670,7 @@ details.corrige .corrige-body { padding: 4px 20px 8px; }
   background: var(--bg-soft); color: var(--text);
   transition: border-color .2s, box-shadow .2s;
 }
-.app-input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 4px rgba(124,58,237,.14); }
+.app-input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 4px rgba(11,107,203,.14); }
 .app-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .app-select {
   padding: 9px 13px; border-radius: var(--r-sm); border: 1px solid var(--border);

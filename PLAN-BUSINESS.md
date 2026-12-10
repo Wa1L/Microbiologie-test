@@ -7,7 +7,7 @@
 | Élément | Situation | Conséquence |
 |---|---|---|
 | Technologie | Astro, site 100 % statique, GitHub Pages | Rapide et gratuit, mais **aucun serveur** : pas de comptes, pas de paiement |
-| Contenu | ~219 cas + ~149 fiches en fichiers Markdown **dans le dépôt** | Si le dépôt est public, **tout le contenu est lisible gratuitement** sur GitHub |
+| Contenu | ~428 cas + ~149 fiches en fichiers Markdown **dans le dépôt** | Si le dépôt est public, **tout le contenu est lisible gratuitement** sur GitHub |
 | Progression | `localStorage` (navigateur) | Perdue si l'étudiant change d'appareil |
 
 **Point critique :** on ne peut pas « verrouiller » un site GitHub Pages. Un paywall en JavaScript se contourne en 10 secondes. Pour vendre des abonnements, le contenu payant doit être **retiré du dépôt public** et servi par un serveur qui vérifie l'abonnement.
@@ -46,13 +46,13 @@ Stratégie en deux temps :
 | **Fiches de cours** | 800 DA/mois · 6 500 DA/an | Toutes les fiches de systématique |
 | **Cas cliniques** | 1 200 DA/mois · 9 500 DA/an | Tous les corrigés + suivi de progression |
 | **Pack complet** *(recommandé)* | 1 500 DA/mois · 12 000 DA/an | Fiches + cas + futures mises à jour |
-| **Pass Résidanat** | ~7 000 DA pour 6 mois | Offre saisonnière avant le concours |
+| **Pass DEMS Microbiologie** | ~7 000 DA pour 6 mois | Offre saisonnière avant les examens du DEMS |
 
 Logique : l'annuel revient à ~1 000 DA/mois (−33 %), ce qui pousse vers l'annuel (trésorerie d'avance, moins de désabonnements). Un résident paie déjà des cours privés et des livres bien plus chers ; le prix doit rester « un café par semaine ». **Testez avec 20 étudiants avant de fixer.**
 
 ## 5. Blog et articles (page d'accueil)
 
-Rôle : attirer par Google (« antibiogramme interprétation », « BLSE résidanat »…), prouver votre expertise, alimenter les réseaux sociaux. Format : 1 article/semaine, 800-1 200 mots, avec un appel à s'abonner à la fin. Un article = un fichier Markdown (collection `blog`), publié automatiquement. Sur l'accueil : héros, 3 derniers articles, aperçu gratuit d'un cas, tarifs, témoignages, FAQ.
+Rôle : attirer par Google (« antibiogramme interprétation », « BLSE DEMS »…), prouver votre expertise, alimenter les réseaux sociaux. Format : 1 article/semaine, 800-1 200 mots, avec un appel à s'abonner à la fin. Un article = un fichier Markdown (collection `blog`), publié automatiquement. Sur l'accueil : héros, 3 derniers articles, aperçu gratuit d'un cas, tarifs, témoignages, FAQ.
 
 ## 6. Refonte visuelle
 
@@ -85,7 +85,7 @@ Rôle : attirer par Google (« antibiogramme interprétation », « BLSE résida
 
 ## 9. Business plan
 
-**Cible :** étudiants en médecine/pharmacie, internes et candidats au résidanat en Algérie (plusieurs milliers de candidats par an). **Atouts :** contenu déjà écrit (219 cas corrigés, 149 fiches), auteur identifié (Dr Namoune), format adapté à l'examen.
+**Cible :** étudiants en médecine/pharmacie, internes et candidats au résidanat en Algérie (plusieurs milliers de candidats par an). **Atouts :** contenu déjà écrit (428 cas corrigés, 149 fiches), auteur identifié (Dr Namoune), format adapté à l'examen.
 
 **Acquisition :** TikTok/Instagram/Facebook (extraits de cas en 30 s), groupes d'étudiants, parrainage (1 mois offert), partenariat avec des délégués de promotion, articles SEO, essai gratuit de 7 jours sur un chapitre.
 
@@ -110,6 +110,10 @@ Rôle : attirer par Google (« antibiogramme interprétation », « BLSE résida
 
 Le seuil de rentabilité est atteint avec **moins de 10 abonnés annuels** si vous n'investissez pas en publicité : le risque est le temps, pas l'argent.
 
-**Risques :** partage de comptes (limite d'appareils, filigrane) ; copie des contenus (filigrane, accès signé, mentions de droits d'auteur) ; paiement (rester flexible : manuel + automatique) ; saisonnalité (pic avant le concours → offre Pass Résidanat) ; qualité scientifique (relecture, dates de mise à jour affichées sur chaque fiche).
+**Risques :** partage de comptes (limite d'appareils, filigrane) ; copie des contenus (filigrane, accès signé, mentions de droits d'auteur) ; paiement (rester flexible : manuel + automatique) ; saisonnalité (pic avant les examens du DEMS → offre Pass DEMS Microbiologie) ; qualité scientifique (relecture, dates de mise à jour affichées sur chaque fiche).
 
 **Prochaines étapes (les 30 jours) :** valider prix et nom auprès de 20 étudiants → lancer la Phase 1 → ouvrir une liste d'attente par e-mail pendant la construction → bêta fermée → lancement avant la prochaine session de préparation au résidanat.
+
+## 10. Nom de la plateforme
+
+Propositions : **MicroClinic** (clair, FR/EN, retenu provisoirement dans le site), **PetriMed**, **Gram**, **MicroDZ**, **Antibiogramme.dz**. Vérifiez la disponibilité du domaine (.com / .dz) et des pages réseaux sociaux avant de décider. Le nom se change à un seul endroit : `BRAND` dans `src/lib/structure.ts`.

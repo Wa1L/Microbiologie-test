@@ -18,6 +18,9 @@ export interface Part {
 export const parts = struct as Part[];
 export const BASE = '/Cas-Clinique-Microbio';
 export const AUTHOR = 'Dr. Wail NAMOUNE';
+/** Nom de la marque : à changer ici une fois le nom définitif choisi. */
+export const BRAND = 'MicroClinic';
+export const TAGLINE = 'Microbiologie clinique · DEMS Microbiologie';
 export const totalCases = parts.reduce((n, p) => n + p.count, 0);
 export const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
 

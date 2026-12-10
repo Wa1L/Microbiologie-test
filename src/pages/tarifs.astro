@@ -1,0 +1,58 @@
+---
+import Site from '../layouts/Site.astro';
+import { BASE, totalCases } from '../lib/structure';
+const plans = [
+  { name: 'Gratuit', price: '0 DA', year: 'Pour découvrir', items: ['Blog et articles', 'Cas et fiches en accès libre', 'Compte et progression synchronisée'], cta: 'Commencer', href: `${BASE}/cases/`, hot: false },
+  { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Impression PDF', 'Mises à jour incluses'], cta: 'Bientôt disponible', hot: false },
+  { name: 'Cas cliniques', price: '1 200 DA', per: '/ mois', year: '9 500 DA / an', items: [`${totalCases} cas corrigés`, 'Suivi de progression, favoris, notes', 'Nouveaux cas inclus'], cta: 'Bientôt disponible', hot: false },
+  { name: 'Pack complet', price: '1 500 DA', per: '/ mois', year: '12 000 DA / an (−33 %)', items: ['Fiches + cas cliniques', 'Blog complet', 'Toutes les mises à jour'], cta: 'Bientôt disponible', hot: true },
+];
+const faq = [
+  ['Comment payer ?', "Par virement BaridiMob ou CCP : vous choisissez une formule, effectuez le virement avec votre code de référence et envoyez le reçu. Votre abonnement est activé après vérification."],
+  ['Quand mon abonnement est-il activé ?', "Dès que le reçu est vérifié, en général dans la journée."],
+  ["C'est pour qui ?", "Les résidents en DEMS Microbiologie, ainsi que les étudiants et internes qui veulent consolider leurs bases."],
+  ['Puis-je partager mon compte ?', "Non : un abonnement est personnel et limité à 2 appareils."],
+];
+---
+<Site title="Tarifs" active="tarifs" description="Abonnements mensuels et annuels aux fiches de cours et aux cas cliniques de microbiologie.">
+  <section class="mk-section">
+    <div class="mk-wrap">
+      <h1 class="mk-h2">Tarifs simples, sans surprise</h1>
+      <p class="mk-sub">Mensuel ou annuel. L'annuel revient à environ 1 000 DA par mois. Les ouvertures d'abonnement arrivent bientôt : les prix affichés sont indicatifs.</p>
+      <div class="mk-price">
+        {plans.map((p) => (
+          <div class={`mk-plan${p.hot ? ' hot' : ''}`}>
+            <h3>{p.name}</h3>
+            <div class="mk-amount">{p.price} {p.per && <small>{p.per}</small>}</div>
+            <div class="mk-year">{p.year}</div>
+            <ul>{p.items.map((i) => <li>{i}</li>)}</ul>
+            {p.href ? <a class="mk-btn" href={p.href}>{p.cta}</a> : <span class="mk-btn ghost" aria-disabled="true">{p.cta}</span>}
+          </div>
+        ))}
+      </div>
+      <p class="mk-meta" style="margin-top:20px">Offre saisonnière : <b>Pass DEMS Microbiologie</b>, environ 7 000 DA pour 6 mois — détails à venir.</p>
+    </div>
+  </section>
+
+  <section class="mk-section alt">
+    <div class="mk-wrap">
+      <h2 class="mk-h2">Payer par BaridiMob ou CCP</h2>
+      <p class="mk-sub">Aucune carte bancaire nécessaire.</p>
+      <div class="mk-steps">
+        <div class="mk-step"><b>Choisissez</b><br />une formule mensuelle ou annuelle.</div>
+        <div class="mk-step"><b>Virez</b><br />le montant avec votre code de référence.</div>
+        <div class="mk-step"><b>Envoyez</b><br />la capture du reçu depuis votre compte.</div>
+        <div class="mk-step"><b>Étudiez</b><br />votre accès est activé après vérification.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section">
+    <div class="mk-wrap mk-faq" style="max-width:760px">
+      <h2 class="mk-h2">Questions fréquentes</h2>
+      <div style="margin-top:20px">
+        {faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+      </div>
+    </div>
+  </section>
+</Site>

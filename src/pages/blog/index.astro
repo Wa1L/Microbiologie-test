@@ -1,0 +1,25 @@
+---
+import Site from '../../layouts/Site.astro';
+import { getCollection } from 'astro:content';
+import { BASE } from '../../lib/structure';
+const posts = (await getCollection('blog')).filter((p) => !p.data.draft).sort((a, b) => +b.data.date - +a.data.date);
+const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+---
+<Site title="Blog & articles" active="blog" description="Articles de microbiologie clinique : antibiogramme, résistance, antibiotiques, diagnostic.">
+  <section class="mk-section">
+    <div class="mk-wrap">
+      <h1 class="mk-h2">Blog & articles</h1>
+      <p class="mk-sub">Des synthèses courtes et rigoureuses pour réviser et comprendre la microbiologie clinique.</p>
+      <div class="mk-grid">
+        {posts.map((p) => (
+          <a class="mk-card" href={`${BASE}/blog/${p.id}/`}>
+            <span class="mk-tag">{p.data.category}</span>
+            <h3>{p.data.title}</h3>
+            <p>{p.data.description}</p>
+            <div class="mk-meta">{fmt(p.data.date)} · {p.data.readingTime} min de lecture</div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</Site>

@@ -1,0 +1,27 @@
+---
+import Site from '../../layouts/Site.astro';
+import { getCollection, render } from 'astro:content';
+import { BASE, AUTHOR } from '../../lib/structure';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('blog')).filter((p) => !p.data.draft);
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { Content } = await render(post);
+const date = post.data.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+---
+<Site title={post.data.title} active="blog" description={post.data.description}>
+  <article class="mk-article">
+    <a href={`${BASE}/blog/`} class="mk-more" style="margin:0">← Tous les articles</a>
+    <div style="margin-top:18px"><span class="mk-tag">{post.data.category}</span></div>
+    <h1>{post.data.title}</h1>
+    <div class="mk-meta" style="margin:0 0 28px">{AUTHOR} · {date} · {post.data.readingTime} min de lecture</div>
+    <div class="body"><Content /></div>
+    <div class="mk-note">
+      <b>Envie de vous entraîner ?</b> Les cas cliniques corrigés et les fiches de cours sont à lire dans
+      <a href={`${BASE}/cases/`}>Cas cliniques</a> et <a href={`${BASE}/fiches/`}>Fiches</a> —
+      <a href={`${BASE}/tarifs/`}>voir les tarifs</a>.
+    </div>
+  </article>
+</Site>
