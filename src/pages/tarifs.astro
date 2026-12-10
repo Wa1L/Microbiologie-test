@@ -2,10 +2,10 @@
 import Site from '../layouts/Site.astro';
 import { BASE, totalCases } from '../lib/structure';
 const plans = [
-  { name: 'Gratuit', price: '0 DA', year: 'Pour découvrir', items: ['Blog et articles', 'Cas et fiches en accès libre', 'Compte et progression synchronisée'], cta: 'Commencer', href: `${BASE}/cases/`, hot: false },
-  { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Impression PDF', 'Mises à jour incluses'], cta: 'Bientôt disponible', hot: false },
-  { name: 'Cas cliniques', price: '1 200 DA', per: '/ mois', year: '9 500 DA / an', items: [`${totalCases} cas corrigés`, 'Suivi de progression, favoris, notes', 'Nouveaux cas inclus'], cta: 'Bientôt disponible', hot: false },
-  { name: 'Pack complet', price: '1 500 DA', per: '/ mois', year: '12 000 DA / an (−33 %)', items: ['Fiches + cas cliniques', 'Blog complet', 'Toutes les mises à jour'], cta: 'Bientôt disponible', hot: true },
+  { name: 'Gratuit', price: '0 DA', year: 'Pour découvrir', items: ['Blog et articles', 'Cas et fiches en accès libre', 'Compte et progression synchronisée'], cta: 'Créer un compte', href: `${BASE}/connexion/`, hot: false },
+  { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Impression PDF', 'Mises à jour incluses'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=fiches&period=yearly`, hot: false },
+  { name: 'Cas cliniques', price: '1 200 DA', per: '/ mois', year: '9 500 DA / an', items: [`${totalCases} cas corrigés`, 'Suivi de progression, favoris, notes', 'Nouveaux cas inclus'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=cas&period=yearly`, hot: false },
+  { name: 'Pack complet', price: '1 500 DA', per: '/ mois', year: '12 000 DA / an (−33 %)', items: ['Fiches + cas cliniques', 'Blog complet', 'Toutes les mises à jour'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=pack&period=yearly`, hot: true },
 ];
 const faq = [
   ['Comment payer ?', "Par virement BaridiMob ou CCP : vous choisissez une formule, effectuez le virement avec votre code de référence et envoyez le reçu. Votre abonnement est activé après vérification."],
@@ -19,7 +19,7 @@ const faq = [
     <div class="mk-wrap">
       <p id="locked-note" class="mk-note" hidden style="margin:0 0 24px">🔒 Ce contenu fait partie de l'abonnement. Choisissez la formule qui vous convient ci-dessous.</p>
       <h1 class="mk-h2">Tarifs simples, sans surprise</h1>
-      <p class="mk-sub">Mensuel ou annuel. L'annuel revient à environ 1 000 DA par mois. Les ouvertures d'abonnement arrivent bientôt : les prix affichés sont indicatifs.</p>
+      <p class="mk-sub">Mensuel ou annuel. L'annuel revient à environ 1 000 DA par mois. Paiement simple par BaridiMob ou CCP.</p>
       <div class="mk-price">
         {plans.map((p) => (
           <div class={`mk-plan${p.hot ? ' hot' : ''}`}>
@@ -31,7 +31,7 @@ const faq = [
           </div>
         ))}
       </div>
-      <p class="mk-meta" style="margin-top:20px">Offre saisonnière : <b>Pass DEMS Microbiologie</b>, environ 7 000 DA pour 6 mois — détails à venir.</p>
+      <p class="mk-meta" style="margin-top:20px">Offre spéciale : <b>Pass DEMS Microbiologie</b> — 7 000 DA pour 6 mois, fiches + cas. <a href={`${BASE}/abonnement/?plan=pass_dems&period=pass`}>Choisir le Pass</a></p>
     </div>
   </section>
 
@@ -40,7 +40,7 @@ const faq = [
       <h2 class="mk-h2">Payer par BaridiMob ou CCP</h2>
       <p class="mk-sub">Aucune carte bancaire nécessaire.</p>
       <div class="mk-steps">
-        <div class="mk-step"><b>Choisissez</b><br />une formule mensuelle ou annuelle.</div>
+        <div class="mk-step"><b>Choisissez</b><br />une formule et obtenez votre référence.</div>
         <div class="mk-step"><b>Virez</b><br />le montant avec votre code de référence.</div>
         <div class="mk-step"><b>Envoyez</b><br />la capture du reçu depuis votre compte.</div>
         <div class="mk-step"><b>Étudiez</b><br />votre accès est activé après vérification.</div>

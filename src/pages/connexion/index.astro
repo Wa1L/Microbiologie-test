@@ -48,7 +48,7 @@ import Site from '../../layouts/Site.astro';
     let mode: 'login' | 'signup' = 'login';
     const rawNext = new URLSearchParams(location.search).get('next') || '';
     // n'accepte qu'un chemin interne (évite les redirections vers un autre site)
-    const next = /^\/(?!\/)[\w\-\/.%]*$/.test(rawNext) ? rawNext : BASE + 'compte/';
+    const next = /^\/(?!\/)[\w\-\/.%?=&]*$/.test(rawNext) ? rawNext : BASE + 'compte/';
     if (rawNext) {
       document.getElementById('auth-sub')!.textContent = 'Connectez-vous pour accéder à ce contenu.';
     }

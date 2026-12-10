@@ -15,10 +15,21 @@ function cookie(req, name) {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+// Identifiant utilisateur lu dans le jeton (sa signature est vérifiée par Supabase lors de la requête).
+function tokenSub(token) {
+  try {
+    const b = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const sub = JSON.parse(atob(b + '='.repeat((4 - (b.length % 4)) % 4))).sub;
+    return /^[0-9a-f-]{36}$/i.test(sub) ? sub : null;
+  } catch { return null; }
+}
+
 async function activePlans(token) {
   const hit = cache.get(token);
   if (hit && hit.until > Date.now()) return hit.plans;
-  const url = `${SUPABASE_URL}/rest/v1/subscriptions?select=plan&status=eq.active&ends_at=gt.${encodeURIComponent(new Date().toISOString())}`;
+  const sub = tokenSub(token);
+  if (!sub) return null;
+  const url = `${SUPABASE_URL}/rest/v1/subscriptions?select=plan&user_id=eq.${sub}&status=eq.active&ends_at=gt.${encodeURIComponent(new Date().toISOString())}`;
   const r = await fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` } });
   if (r.status === 401 || r.status === 403) return null; // jeton invalide ou expiré
   if (!r.ok) throw new Error('supabase ' + r.status);

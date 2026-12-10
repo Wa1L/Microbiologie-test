@@ -9,10 +9,11 @@ import Site from '../../layouts/Site.astro';
       <div class="mk-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         <div class="mk-card"><span class="ic">💳</span><h3>Abonnement</h3><p id="acc-plan">…</p></div>
         <div class="mk-card"><span class="ic">✅</span><h3>Progression</h3><p id="acc-prog">…</p></div>
-        <div class="mk-card"><span class="ic">🔄</span><h3>Synchronisation</h3><p>Votre progression suit votre compte sur tous vos appareils.</p></div>
+        <div class="mk-card"><span class="ic">🧾</span><h3>Paiements</h3><p id="acc-pay">…</p></div>
       </div>
       <div class="mk-btns" style="margin-top:28px">
         <a class="mk-btn" id="acc-continue" href="#">Continuer à étudier</a>
+        <a class="mk-btn ghost" id="acc-sub" href="#">S'abonner / renouveler</a>
         <button class="mk-btn ghost" id="acc-logout" type="button" style="cursor:pointer;font:inherit;font-weight:700">Se déconnecter</button>
       </div>
     </div>
@@ -22,6 +23,7 @@ import Site from '../../layouts/Site.astro';
     const $ = (id: string) => document.getElementById(id)!;
     const PLANS: Record<string, string> = { fiches: 'Fiches de cours', cas: 'Cas cliniques', pack: 'Pack complet', pass_dems: 'Pass DEMS Microbiologie' };
     ($('acc-continue') as HTMLAnchorElement).href = BASE + 'cases/';
+    ($('acc-sub') as HTMLAnchorElement).href = BASE + 'abonnement/';
 
     (async () => {
       const { data } = await sb.auth.getSession();
@@ -34,7 +36,13 @@ import Site from '../../layouts/Site.astro';
       try { done = Object.keys(JSON.parse(localStorage.getItem('ccm_progress_v1') || '{}')).length; } catch {}
       $('acc-prog').textContent = done + ' cas terminé' + (done > 1 ? 's' : '');
 
-      const { data: subs, error } = await sb.from('subscriptions').select('plan, ends_at').eq('status', 'active').gt('ends_at', new Date().toISOString()).order('ends_at', { ascending: false }).limit(1);
+      const { data: subs, error } = await sb.from('subscriptions').select('plan, ends_at').eq('user_id', s.user.id).eq('status', 'active').gt('ends_at', new Date().toISOString()).order('ends_at', { ascending: false }).limit(1);
+      const { data: pend } = await sb.from('payment_requests').select('id, receipt_path').eq('user_id', s.user.id).eq('status', 'pending');
+      const n = (pend || []).length, withReceipt = (pend || []).filter((p) => p.receipt_path).length;
+      $('acc-pay').textContent = n === 0 ? 'Aucune demande en cours.'
+        : withReceipt === n ? `${n} reçu${n > 1 ? 's' : ''} en cours de vérification.`
+        : `${n - withReceipt} demande${n - withReceipt > 1 ? 's' : ''} sans reçu — envoyez-le depuis « S'abonner ».`;
+
       if (error || !subs || !subs.length) {
         $('acc-plan').textContent = 'Formule gratuite';
       } else {

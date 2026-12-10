@@ -1,0 +1,111 @@
+---
+import Site from '../../layouts/Site.astro';
+---
+<Site title="Administration" description="Espace d'administration MicroClinic.">
+  <meta name="robots" content="noindex, nofollow" slot="head" />
+  <section class="mk-section">
+    <div class="mk-wrap" style="max-width:980px">
+      <h1 class="mk-h2">Administration · Paiements</h1>
+      <p class="mk-sub" id="adm-sub">Vérification de l'accès…</p>
+      <div class="adm-tabs" id="adm-tabs" hidden>
+        <button type="button" class="on" data-tab="pending">En attente</button>
+        <button type="button" data-tab="done">Traitées</button>
+      </div>
+      <div id="adm-list"></div>
+    </div>
+  </section>
+
+  <style>
+    .adm-tabs { display: inline-flex; gap: 6px; background: var(--bg-soft); padding: 5px; border-radius: 12px; margin-bottom: 18px; }
+    .adm-tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--text-2); cursor: pointer; }
+    .adm-tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow-sm); }
+    .adm-row { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; display: grid; gap: 6px; }
+    .adm-row .top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-weight: 700; }
+    .adm-row .ref { font-family: var(--font-mono); background: var(--grad-soft); padding: 2px 8px; border-radius: 6px; }
+    .adm-row .meta { color: var(--text-2); font-size: 14px; }
+    .adm-row .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .adm-row button { border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 8px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .adm-row button.ok { background: var(--green); color: #fff; border: 0; }
+    .adm-row button.no { color: var(--red); }
+    .adm-row button[disabled] { opacity: .5; cursor: not-allowed; }
+    .adm-row .warn { color: var(--amber); }
+  </style>
+
+  <script>
+    import { sb, BASE } from '../../scripts/supabase-client.js';
+    import { el, da, fdate, PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS } from '../../scripts/ui.js';
+    const sub = document.getElementById('adm-sub')!;
+    const list = document.getElementById('adm-list')!;
+    const tabs = document.getElementById('adm-tabs')!;
+    let tab = 'pending';
+
+    async function load() {
+      list.textContent = 'Chargement…';
+      let q = sb.from('payment_requests').select('id, user_id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at, reviewed_at');
+      q = tab === 'pending' ? q.eq('status', 'pending').order('created_at', { ascending: true }) : q.neq('status', 'pending').order('reviewed_at', { ascending: false }).limit(50);
+      const { data: rows, error } = await q;
+      if (error) { list.textContent = 'Erreur de chargement.'; return; }
+      const ids = [...new Set((rows || []).map((r) => r.user_id))];
+      const people: Record<string, any> = {};
+      if (ids.length) {
+        const { data: profs } = await sb.from('profiles').select('id, email, full_name').in('id', ids);
+        (profs || []).forEach((p) => (people[p.id] = p));
+      }
+      list.textContent = '';
+      if (!rows || !rows.length) { list.append(el('p', { class: 'mk-sub' }, tab === 'pending' ? 'Aucune demande en attente. 🎉' : 'Aucune demande traitée.')); return; }
+      for (const r of rows) {
+        const p = people[r.user_id] || {};
+        const acts = el('div', { class: 'acts' });
+        if (r.receipt_path) acts.append(el('button', { type: 'button', onclick: () => viewReceipt(r.receipt_path) }, '🧾 Voir le reçu'));
+        if (r.status === 'pending') {
+          acts.append(
+            el('button', { type: 'button', class: 'ok', disabled: !r.receipt_path, onclick: (e: Event) => approve(r, e.currentTarget as HTMLButtonElement) }, '✓ Valider'),
+            el('button', { type: 'button', class: 'no', onclick: () => reject(r) }, 'Refuser'),
+          );
+        }
+        list.append(el('div', { class: 'adm-row' },
+          el('div', { class: 'top' }, el('span', {}, (p.full_name || '—') + ' · ' + (p.email || r.user_id)), el('span', {}, da(r.amount_da))),
+          el('div', { class: 'meta' }, `${PLAN_LABELS[r.plan] || r.plan} · ${PERIOD_LABELS[r.period] || r.period} · demandé le ${fdate(r.created_at)} · réf. `, el('span', { class: 'ref' }, r.reference)),
+          r.status === 'pending' && !r.receipt_path ? el('div', { class: 'meta warn' }, 'Reçu pas encore envoyé.') : null,
+          r.status !== 'pending' ? el('div', { class: 'meta' }, STATUS_LABELS[r.status] + (r.reviewed_at ? ' le ' + fdate(r.reviewed_at) : '') + (r.admin_note ? ' — ' + r.admin_note : '')) : null,
+          acts,
+        ));
+      }
+    }
+
+    async function viewReceipt(path: string) {
+      const w = window.open('', '_blank');
+      const { data, error } = await sb.storage.from('receipts').createSignedUrl(path, 300);
+      if (error || !data) { w && w.close(); alert('Impossible d\'ouvrir le reçu.'); return; }
+      if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
+    }
+    async function approve(r: any, btn: HTMLButtonElement) {
+      if (!confirm(`Valider ${r.reference} (${da(r.amount_da)}) ?\nVérifiez que le montant et la référence correspondent au reçu.`)) return;
+      btn.disabled = true;
+      const { error } = await sb.rpc('approve_payment', { req: r.id });
+      if (error) { alert('Erreur : ' + error.message); btn.disabled = false; return; }
+      load();
+    }
+    async function reject(r: any) {
+      const note = prompt('Motif du refus (visible par l\'étudiant) :', 'Reçu illisible ou montant incorrect');
+      if (note === null) return;
+      const { error } = await sb.rpc('reject_payment', { req: r.id, note });
+      if (error) { alert('Erreur : ' + error.message); return; }
+      load();
+    }
+
+    tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+      tab = b.dataset.tab!; tabs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); load();
+    }));
+
+    (async () => {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return location.replace(BASE + 'connexion/?next=' + encodeURIComponent(location.pathname));
+      const { data: ok } = await sb.rpc('is_admin');
+      if (!ok) { sub.textContent = 'Accès réservé aux administrateurs.'; return; }
+      sub.textContent = 'Vérifiez chaque reçu (montant + référence) avant de valider. La validation active ou prolonge l\'abonnement automatiquement.';
+      tabs.hidden = false;
+      load();
+    })();
+  </script>
+</Site>

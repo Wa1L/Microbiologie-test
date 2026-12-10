@@ -1,10 +1,35 @@
 {
   "_comment": "Contenu gratuit. Tout le reste exige un abonnement. Modifiez ces listes puis git push.",
   "freeCasesPerChapter": 1,
-  "freeFiches": ["neisseria", "staphylococcus-aureus", "hepatite-b", "herpesviridae", "infections-urinaires", "atb-pk-pd"],
+  "freeFiches": [
+    "neisseria",
+    "staphylococcus-aureus",
+    "hepatite-b",
+    "herpesviridae",
+    "infections-urinaires",
+    "atb-pk-pd"
+  ],
   "plans": {
-    "cases": ["cas", "pack", "pass_dems"],
-    "fiches": ["fiches", "pack", "pass_dems"],
-    "search": ["fiches", "cas", "pack", "pass_dems"]
+    "cases": [
+      "cas",
+      "pack",
+      "pass_dems"
+    ],
+    "fiches": [
+      "fiches",
+      "pack",
+      "pass_dems"
+    ],
+    "search": [
+      "fiches",
+      "cas",
+      "pack",
+      "pass_dems"
+    ]
+  },
+  "payment": {
+    "_comment": "Coordonnées affichées sur la page de paiement. Vérifiez le nom du titulaire.",
+    "rip": "00799999002094544001",
+    "holder": "Wail NAMOUNE"
   }
 }

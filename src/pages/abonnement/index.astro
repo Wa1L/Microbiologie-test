@@ -1,0 +1,168 @@
+---
+import Site from '../../layouts/Site.astro';
+import access from '../../lib/access.json';
+const { rip, holder } = access.payment;
+---
+<Site title="S'abonner" active="tarifs" description="Abonnement MicroClinic par virement BaridiMob ou CCP.">
+  <section class="mk-section">
+    <div class="mk-wrap" style="max-width:760px">
+      <h1 class="mk-h2">S'abonner</h1>
+      <p class="mk-sub">Paiement par virement <b>BaridiMob</b> ou <b>CCP</b>. Votre accès est activé dès que le reçu est vérifié.</p>
+
+      <div class="mk-card pay-box">
+        <h3>1. Choisissez votre formule</h3>
+        <select id="pay-plan" class="pay-input" aria-label="Formule"><option>Chargement…</option></select>
+        <button class="mk-btn pay-btn" id="pay-create" type="button">Obtenir mes instructions de paiement</button>
+        <p class="pay-msg" id="pay-msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="mk-card pay-box" style="margin-top:18px">
+        <h3>2. Effectuez le virement</h3>
+        <div class="pay-rip">
+          <div><span>RIP</span><b id="rip">{rip}</b></div>
+          <button type="button" class="mk-btn ghost pay-copy" data-copy={rip}>Copier</button>
+        </div>
+        <p class="pay-small">Titulaire : <b>{holder}</b>. Indiquez votre <b>référence</b> (ci-dessous) dans le motif du virement si l'application le permet.</p>
+      </div>
+
+      <div class="mk-card pay-box" style="margin-top:18px">
+        <h3>3. Envoyez votre reçu</h3>
+        <p class="pay-small">Capture d'écran BaridiMob ou photo du reçu CCP (JPG, PNG, WebP ou PDF, 5 Mo max).</p>
+        <div id="pay-list"><p class="pay-small">Chargement de vos demandes…</p></div>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    .pay-box h3 { margin: 0 0 12px; }
+    .pay-input { width: 100%; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+    .pay-btn { border: 0; cursor: pointer; font: inherit; font-weight: 700; margin-top: 12px; }
+    .pay-btn[disabled] { opacity: .6; cursor: wait; }
+    .pay-msg { min-height: 20px; margin: 10px 0 0; font-size: 14px; }
+    .pay-msg.err, .pay-req .err { color: var(--red); }
+    .pay-msg.ok, .pay-req .ok { color: var(--green); }
+    .pay-rip { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--bg-soft); border-radius: 12px; padding: 14px 16px; }
+    .pay-rip span { display: block; font-size: 12px; color: var(--text-3); font-weight: 700; }
+    .pay-rip b { font-family: var(--font-mono); font-size: 18px; letter-spacing: .04em; word-break: break-all; }
+    .pay-copy { padding: 8px 16px; cursor: pointer; font: inherit; font-weight: 700; }
+    .pay-small { color: var(--text-2); font-size: 14px; margin: 10px 0 0; }
+    .pay-req { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-top: 12px; display: grid; gap: 8px; }
+    .pay-req .top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 700; }
+    .pay-req .ref { font-family: var(--font-mono); background: var(--grad-soft); padding: 2px 8px; border-radius: 6px; }
+    .pay-req .meta { color: var(--text-2); font-size: 14px; }
+    .pay-req .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pay-req input[type=file] { font: inherit; font-size: 14px; max-width: 100%; }
+    .pay-req .mini { border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .pay-req .mini.primary { background: var(--grad); color: #fff; border: 0; }
+  </style>
+
+  <script>
+    import { sb, BASE } from '../../scripts/supabase-client.js';
+    import { el, da, fdate, PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS } from '../../scripts/ui.js';
+
+    const select = document.getElementById('pay-plan') as HTMLSelectElement;
+    const createBtn = document.getElementById('pay-create') as HTMLButtonElement;
+    const msg = document.getElementById('pay-msg')!;
+    const list = document.getElementById('pay-list')!;
+    const say = (t: string, k = '') => { msg.textContent = t; msg.className = 'pay-msg ' + k; };
+    const ORDER = ['pack', 'cas', 'fiches', 'pass_dems'];
+    let uid = '';
+
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copié ✓'; } catch { b.textContent = 'Sélectionnez le RIP'; }
+      setTimeout(() => (b.textContent = 'Copier'), 2000);
+    }));
+
+    const friendly = (m: string) =>
+      /3 demandes/.test(m) ? 'Vous avez déjà 3 demandes en attente. Envoyez un reçu ou annulez une demande.'
+      : /mime|type/i.test(m) ? 'Format non accepté : JPG, PNG, WebP ou PDF.'
+      : /size|large|exceed/i.test(m) ? 'Fichier trop lourd (5 Mo maximum).'
+      : 'Une erreur est survenue. Réessayez.';
+
+    async function loadPrices() {
+      const { data, error } = await sb.from('prices').select('plan, period, amount_da');
+      select.textContent = '';
+      if (error || !data) { select.append(el('option', {}, 'Tarifs indisponibles')); return; }
+      data.sort((a, b) => ORDER.indexOf(a.plan) - ORDER.indexOf(b.plan) || a.amount_da - b.amount_da);
+      const q = new URLSearchParams(location.search);
+      for (const p of data) {
+        const v = p.plan + ':' + p.period;
+        select.append(el('option', { value: v, selected: q.get('plan') === p.plan && (!q.get('period') || q.get('period') === p.period) },
+          `${PLAN_LABELS[p.plan] || p.plan} — ${PERIOD_LABELS[p.period] || p.period} — ${da(p.amount_da)}`));
+      }
+    }
+
+    function render(rows: any[]) {
+      list.textContent = '';
+      if (!rows.length) { list.append(el('p', { class: 'pay-small' }, 'Aucune demande pour le moment. Commencez par l\'étape 1.')); return; }
+      for (const r of rows) {
+        const status = el('span', { class: r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'err' : '' }, STATUS_LABELS[r.status] || r.status);
+        const box = el('div', { class: 'pay-req' },
+          el('div', { class: 'top' }, el('span', {}, `${PLAN_LABELS[r.plan] || r.plan} · ${PERIOD_LABELS[r.period] || r.period}`), el('span', {}, da(r.amount_da))),
+          el('div', { class: 'meta' }, 'Référence ', el('span', { class: 'ref' }, r.reference), ` · ${fdate(r.created_at)} · `, status),
+        );
+        if (r.status === 'rejected' && r.admin_note) box.append(el('div', { class: 'meta' }, 'Motif : ' + r.admin_note));
+        if (r.status === 'pending') {
+          const note = el('span', { class: 'meta' });
+          if (r.receipt_path) {
+            box.append(el('div', { class: 'meta ok' }, '✓ Reçu envoyé — vérification en cours.'));
+          } else {
+            const file = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf' }) as HTMLInputElement;
+            const send = el('button', { type: 'button', class: 'mini primary', onclick: () => upload(r, file, send as HTMLButtonElement, note) }, 'Envoyer le reçu');
+            const cancel = el('button', { type: 'button', class: 'mini', onclick: () => remove(r) }, 'Annuler la demande');
+            box.append(el('div', { class: 'row' }, file, send, cancel), note);
+          }
+        }
+        list.append(box);
+      }
+    }
+
+    async function refresh() {
+      const { data, error } = await sb.from('payment_requests')
+        .select('id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at')
+        .eq('user_id', uid).order('created_at', { ascending: false }).limit(20);
+      if (error) { list.textContent = 'Impossible de charger vos demandes.'; return; }
+      render(data || []);
+    }
+
+    async function upload(r: any, input: HTMLInputElement, btn: HTMLButtonElement, note: HTMLElement) {
+      const f = input.files && input.files[0];
+      if (!f) { note.textContent = 'Choisissez d\'abord un fichier.'; note.className = 'meta err'; return; }
+      if (f.size > 5 * 1024 * 1024) { note.textContent = 'Fichier trop lourd (5 Mo maximum).'; note.className = 'meta err'; return; }
+      const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' } as Record<string, string>)[f.type];
+      if (!ext) { note.textContent = 'Format non accepté : JPG, PNG, WebP ou PDF.'; note.className = 'meta err'; return; }
+      btn.disabled = true; note.textContent = 'Envoi…'; note.className = 'meta';
+      const path = `${uid}/${r.id}-${Date.now()}.${ext}`;
+      const up = await sb.storage.from('receipts').upload(path, f, { contentType: f.type, upsert: false });
+      if (up.error) { btn.disabled = false; note.textContent = friendly(up.error.message); note.className = 'meta err'; return; }
+      const { error } = await sb.from('payment_requests').update({ receipt_path: path }).eq('id', r.id);
+      if (error) { btn.disabled = false; note.textContent = friendly(error.message); note.className = 'meta err'; return; }
+      refresh();
+    }
+
+    async function remove(r: any) {
+      if (!confirm('Annuler la demande ' + r.reference + ' ?')) return;
+      await sb.from('payment_requests').delete().eq('id', r.id);
+      refresh();
+    }
+
+    createBtn.addEventListener('click', async () => {
+      const [plan, period] = (select.value || '').split(':');
+      if (!plan) return;
+      createBtn.disabled = true; say('…');
+      const { error } = await sb.from('payment_requests').insert({ user_id: uid, plan, period });
+      createBtn.disabled = false;
+      if (error) return say(friendly(error.message), 'err');
+      say('Demande créée. Effectuez le virement puis envoyez le reçu à l\'étape 3.', 'ok');
+      refresh();
+    });
+
+    (async () => {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return location.replace(BASE + 'connexion/?next=' + encodeURIComponent(location.pathname + location.search));
+      uid = data.session.user.id;
+      await loadPrices();
+      refresh();
+    })();
+  </script>
+</Site>
