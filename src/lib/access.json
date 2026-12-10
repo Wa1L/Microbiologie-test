@@ -1,11 +1,16 @@
 {
-  "_comment": "Contenu gratuit. Tout le reste exige un abonnement. Modifiez ces listes puis git push.",
-  "freeCasesPerChapter": 1,
+  "_comment": "Contenu gratuit. Tout le reste exige un abonnement. Modifiez ces listes puis git push. Cas : partie/chapitre/cas (voir l'adresse de la page du cas). Fiches : nom de la fiche dans l'adresse.",
+  "freeCases": [
+    "01-resistance-aux-antibiotiques/01-phenotypes-de-resistance/cas-1-01",
+    "02-virologie/09-infections-virales-du-foetus-et-nne/cas-10-01",
+    "03-bacteriologie/04-infections-cardiaques-et-bacteriemies/cas-17-01",
+    "03-bacteriologie/06-zoonoses-bacteriennes/cas-19-01",
+    "03-bacteriologie/12-infections-urinaires/cas-25-16"
+  ],
   "freeFiches": [
     "neisseria",
     "staphylococcus-aureus",
     "hepatite-b",
-    "herpesviridae",
     "infections-urinaires",
     "atb-pk-pd"
   ],

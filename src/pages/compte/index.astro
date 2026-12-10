@@ -106,7 +106,7 @@ import { icon } from '../../lib/icons.js';
         .gt('ends_at', new Date().toISOString()).order('ends_at', { ascending: false }).limit(1);
       if (error || !subs || !subs.length) {
         $('acc-plan').textContent = 'Formule gratuite';
-        $('acc-ends').textContent = 'Blog, un cas gratuit par chapitre et quelques fiches.';
+        $('acc-ends').textContent = 'Blog, 5 cas cliniques et 5 fiches de cours gratuits.';
         renew.textContent = 'Voir les offres';
         renew.classList.replace('ghost', 'is-main');
       } else {

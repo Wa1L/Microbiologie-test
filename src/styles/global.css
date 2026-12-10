@@ -506,9 +506,11 @@ details.corrige .corrige-body { padding: 4px 20px 8px; }
 /* ============================================================ PROTECTION DU CONTENU
    Pas d'impression ni de copie du contenu payant. Ce n'est pas infaillible
    (capture d'écran), mais le filigrane nominatif rend une fuite traçable. */
-.protect .case-content, .protect .fiche-sheet {
+.protect .case-content, .protect .fiche-sheet, .protect #q-panel {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
+/* mode surligneur : sélection permise (la copie reste bloquée par protect.js) */
+.protect.hl-on .case-content, .protect.hl-on #q-panel { -webkit-user-select: text; user-select: text; cursor: text; }
 .protect .case-content img, .protect .fiche-sheet img { -webkit-user-drag: none; pointer-events: none; }
 .protect textarea, .protect input { -webkit-user-select: text; user-select: text; }
 .mc-wm-host { position: relative; }

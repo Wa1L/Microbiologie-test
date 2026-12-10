@@ -257,7 +257,7 @@ import { germText } from '../lib/germs.js';
       var t = document.createElement('p');
       t.className = 'qp-q';
       t.innerHTML = '<span class="qp-n">' + q.n + '</span>';
-      t.appendChild(document.createTextNode(q.text.length > 220 ? q.text.slice(0, 220) + '…' : q.text));
+      var qt = document.createElement('span'); qt.textContent = q.text.length > 220 ? q.text.slice(0, 220) + '…' : q.text; t.appendChild(qt);
       it.appendChild(t);
       if (segs[q.n]) it.appendChild(block(q));
       panel.appendChild(it);
@@ -490,7 +490,7 @@ import { germText } from '../lib/germs.js';
     fav.type = 'button'; fav.className = 'btn'; fav.title = 'Ajouter à « À revoir » — raccourci : F';
     var help = document.createElement('span');
     help.className = 'kbd-help';
-    help.innerHTML = '<kbd>←</kbd><kbd>→</kbd> naviguer · <kbd>C</kbd> corrigé · <kbd>D</kbd> terminé · <kbd>F</kbd> à revoir';
+    help.innerHTML = '<kbd>←</kbd><kbd>→</kbd> naviguer · <kbd>C</kbd> corrigé · <kbd>D</kbd> terminé · <kbd>F</kbd> à revoir' + (document.querySelector('.hl-tool') ? ' · <kbd>H</kbd> surligner' : '');
 
     function render() {
       var done = isDone(key), pinned = isFav(key);

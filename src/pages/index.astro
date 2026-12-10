@@ -3,7 +3,7 @@ import { readingMinutes } from '../lib/reading';
 import Site from '../layouts/Site.astro';
 import { getCollection } from 'astro:content';
 import { parts, BASE, AUTHOR, BRAND, TAGLINE, totalCases, caseUrl, caseLabel } from '../lib/structure';
-import { isFreeFiche } from '../lib/access.js';
+import { isFreeFiche, FREE_CASES } from '../lib/access.js';
 import { icon, partBadge, famBadge, ficheFamily } from '../lib/icons.js';
 import { germText } from '../lib/germs.js';
 import access from '../lib/access.json';
@@ -15,11 +15,13 @@ const posts = (await getCollection('blog')).filter((p) => !p.data.draft).sort((a
 const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const strip = (s: string) => s.replace(/<[^>]+>/g, '');
 
-// un cas gratuit par chapitre (les 6 premiers chapitres)
-const freeCases = parts.flatMap((p) => p.chapters.map((c) => ({
-  url: caseUrl(`cases/${p.slug}/${c.slug}/${c.cases[0]}.md`), label: caseLabel(c.cases[0]), chapter: c.title, part: p.slug,
-}))).slice(0, 6);
-const freeFiches = fiches.filter((f) => isFreeFiche(f.id)).slice(0, 6);
+// cas gratuits (liste de src/lib/access.json)
+const freeCases = FREE_CASES.map((k) => {
+  const [part, chap, stem] = k.split('/');
+  const c = parts.find((p) => p.slug === part)?.chapters.find((x) => x.slug === chap);
+  return { url: caseUrl(`cases/${k}.md`), label: caseLabel(stem), chapter: c?.title || '', part };
+});
+const freeFiches = fiches.filter((f) => isFreeFiche(f.id));
 const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
 const meta = await caseMeta();
 const metaVals = Object.values(meta);
@@ -28,7 +30,7 @@ const demsYears = [...new Set(metaVals.map((m) => m.session).filter((x) => x.sta
 const examCases = metaVals.filter((m) => m.session && m.session !== 'Autres sources').length;
 // extrait d'un corrigé réel (cas gratuit)
 const allCases = await getCollection('cases');
-const sampleStem = parts[0].chapters[0].cases[0];
+const sampleStem = FREE_CASES[0].split('/').pop();
 const sampleEntry = allCases.find((e) => e.id.split('/').pop() === sampleStem);
 const sampleParts = (sampleEntry?.body || '').split(/^#{2,4} .*corrig.*$/im);
 const plain = (md: string) => md.replace(/!\[[^\]]*\]\([^)]*\)|<[^>]+>|^\|.*\|$/gm, ' ').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
@@ -38,7 +40,7 @@ const sampleA = cut(plain((sampleParts[1] || '').replace(/^\s*\*?(Corrigé type|
 const faq = [
   ["C'est pour qui ?", "Les résidents en DEMS Microbiologie, et les internes ou étudiants qui veulent consolider la bactériologie, la virologie et la lecture d'antibiogramme."],
   ['Les cas viennent-ils de vrais examens ?', `Oui pour la plupart : annales du DEMS (${demsYears.slice(-1)[0]?.slice(5)}–${demsYears[0]?.slice(5)}), examens de résidanat et concours, complétés par des cas de révision. La source est indiquée en tête de chaque cas.`],
-  ['Puis-je essayer avant de payer ?', `Oui : un cas gratuit dans chaque chapitre (${totalChapters} au total) et ${access.freeFiches.length} fiches de cours, sans carte ni engagement.`],
+  ['Puis-je essayer avant de payer ?', `Oui : ${freeCases.length} cas cliniques complets avec leur corrigé et ${access.freeFiches.length} fiches de cours sont gratuits, sans carte ni engagement.`],
   ['Comment payer ?', 'Par virement BaridiMob ou CCP, puis envoi du reçu depuis votre compte. Activation après vérification, en général dans la journée.'],
   ['Sur combien d\'appareils ?', 'Votre compte fonctionne sur 2 appareils, avec une progression synchronisée entre eux.'],
 ];
@@ -142,10 +144,10 @@ const faq = [
     </div>
   </section>
 
-  <section class="mk-section alt free-sec">
+  <section class="mk-section alt free-sec" id="gratuit">
     <div class="mk-wrap">
       <div class="sec-head">
-        <div><h2 class="mk-h2">Commencez gratuitement</h2><p class="mk-sub">Un cas offert dans chaque chapitre, sans carte ni engagement.</p></div>
+        <div><h2 class="mk-h2">Commencez gratuitement</h2><p class="mk-sub">{freeCases.length} cas d'examen complets et {freeFiches.length} fiches de cours offerts, sans carte ni engagement.</p></div>
         <a class="mk-more" href={`${BASE}/cases/`}>Tous les cas →</a>
       </div>
       <div class="free-grid">

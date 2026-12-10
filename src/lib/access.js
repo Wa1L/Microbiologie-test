@@ -2,15 +2,13 @@
 import access from './access.json';
 import structure from './structure.json';
 
-const freeCases = new Set();
-for (const p of structure) {
-  for (const c of p.chapters) {
-    c.cases.slice(0, access.freeCasesPerChapter).forEach((f) => freeCases.add(`${p.slug}/${c.slug}/${f}`));
-  }
-}
+// liste explicite des cas gratuits (partie/chapitre/cas) ; un cas absent de la structure est ignoré
+const known = new Set(structure.flatMap((p) => p.chapters.flatMap((c) => c.cases.map((f) => `${p.slug}/${c.slug}/${f}`))));
+const freeCases = new Set(access.freeCases.filter((k) => known.has(k)));
 const freeFiches = new Set(access.freeFiches);
 
 export const PLANS = access.plans;
+export const FREE_CASES = [...freeCases];
 export const isFreeCase = (part, chap, stem) => freeCases.has(`${part}/${chap}/${stem}`);
 export const isFreeFiche = (slug) => freeFiches.has(slug);
 

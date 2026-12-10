@@ -119,6 +119,7 @@ if (post) {
           {casePart && <span class="chip"><Fragment set:html={partBadge(casePart.slug, 'sm')} />{casePart.roman} · {casePart.title}</span>}
           {caseChapter && <span class="chip plain">{caseChapter.title}</span>}
           {idx >= 0 && <span class="chip plain">{idx + 1} / {caseOrder.length}</span>}
+          <button type="button" class="hl-tool" aria-pressed="false" title="Surligner le texte (touche H)"><Fragment set:html={icon('highlighter')} /><span>Surligner</span><span class="hl-n"></span></button>
           <ReportButton kind="cas" title={`${label} — ${heading.replace(/<[^>]+>/g, '')}`} />
         </div>
       </header>
@@ -169,4 +170,7 @@ if (post) {
       </div>
     </div>
   )}
+  <script>
+    import '../../scripts/highlight.js';
+  </script>
 </Base>

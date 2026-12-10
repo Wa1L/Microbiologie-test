@@ -51,6 +51,7 @@ import ReportButton from '../../components/ReportButton.astro';
 <script is:inline define:vars={{ ficheId: fiche.id }}>
   (function () {
     var sheet = document.querySelector('.fiche-sheet');
+    if (!sheet || document.body.hasAttribute('data-preview')) return; // fiche verrouillée (non abonné)
     var boxes = sheet.querySelectorAll('.box');
     var small = matchMedia('(max-width: 900px)');
     boxes.forEach(function (b, i) {
@@ -91,7 +92,7 @@ import ReportButton from '../../components/ReportButton.astro';
     });
     paint();
   })();
-  try {
+  if (!document.body.hasAttribute('data-preview')) try {
     var r = JSON.parse(localStorage.getItem('ccm_fiche_recent') || '[]').filter(function (x) { return x.id !== ficheId; });
     r.unshift({ id: ficheId, ts: Date.now() });
     localStorage.setItem('ccm_fiche_recent', JSON.stringify(r.slice(0, 200)));

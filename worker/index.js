@@ -70,30 +70,33 @@ function deviceLabel(ua = '') {
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Encadré d'abonnement affiché à la place de la partie réservée.
+// Encadré d'abonnement affiché à la place du contenu réservé (aucun extrait n'est envoyé).
 function paywallHtml(kind, path, loggedIn) {
   const plan = kind === 'cases' ? 'cas' : 'fiches';
-  const what = kind === 'cases' ? 'Le corrigé détaillé de ce cas est réservé' : 'La suite de cette fiche est réservée';
+  const what = kind === 'cases' ? 'Ce cas clinique est réservé aux abonnés' : 'Cette fiche de cours est réservée aux abonnés';
   const sub = '/abonnement/?plan=' + plan;
   const primary = loggedIn
     ? `<a class="pw-btn" href="${esc(sub)}">S'abonner</a><a class="pw-alt" href="/tarifs/">Voir toutes les offres</a>`
     : `<a class="pw-btn" href="/connexion/?mode=signup&amp;next=${esc(encodeURIComponent(sub))}">Créer un compte</a>`
       + `<a class="pw-alt" href="/connexion/?next=${esc(encodeURIComponent(path))}">Se connecter</a>`
       + `<a class="pw-alt" href="/tarifs/">Voir les offres</a>`;
-  return `<style>.pw-fade{height:90px;margin-top:-90px;position:relative;background:linear-gradient(rgba(255,255,255,0),var(--bg,#fff));pointer-events:none}`
-    + `.pw-box{margin:8px 0 28px;padding:26px 22px;border:1px solid var(--border-strong,#d6dbe4);border-radius:16px;background:var(--card,#fff);text-align:center;box-shadow:0 8px 28px rgba(15,23,42,.08)}`
+  const free = kind === 'cases'
+    ? 'En attendant, <a href="/#gratuit">5 cas d\'examen complets</a> et 5 fiches de cours sont gratuits.'
+    : 'En attendant, <a href="/fiches/?free=1">5 fiches de cours</a> et <a href="/#gratuit">5 cas d\'examen complets</a> sont gratuits.';
+  return `<style>.pw-box{margin:8px auto 28px;max-width:640px;padding:30px 22px;border:1px solid var(--border-strong,#d6dbe4);border-radius:16px;background:var(--card,#fff);text-align:center;box-shadow:0 8px 28px rgba(15,23,42,.08)}`
     + `.pw-box .pw-t{margin:0 0 6px;font-size:20px;font-weight:800;color:var(--text,#111)}.pw-box p{margin:0 0 16px;color:var(--text-2,#555)}`
     + `.pw-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}`
-    + `.pw-btn{background:var(--violet,#0b6bcb);color:#fff!important;padding:11px 20px;border-radius:10px;font-weight:700;text-decoration:none}`
-    + `.pw-alt{padding:11px 12px;font-weight:600;color:var(--violet,#0b6bcb)}`
-    + `[data-preview] #case-actions{display:none}</style>`
-    + `<div class="pw-fade"></div><div class="pw-box" id="paywall"><div style="font-size:30px">🔒</div>`
-    + `<div class="pw-t">${what} aux abonnés</div>`
+    + `.pw-btn{background:var(--accent-solid,#0b6bcb);color:#fff!important;padding:11px 20px;border-radius:10px;font-weight:700;text-decoration:none}`
+    + `.pw-alt{padding:11px 12px;font-weight:600;color:var(--accent,#0b6bcb)}`
+    + `.pw-box .pw-free{margin:18px 0 0;font-size:14px;color:var(--text-3,#666)}.pw-free a{color:var(--accent,#0b6bcb);font-weight:600}`
+    + `[data-preview] #case-actions,[data-preview] .fiche-sheet>.wm{display:none}[data-preview] .fiche-sheet{min-height:0;box-shadow:none;background:none;border:0;padding:0}</style>`
+    + `<div class="pw-box" id="paywall"><div style="font-size:30px" aria-hidden="true">🔒</div>`
+    + `<div class="pw-t">${what}</div>`
     + `<p>${loggedIn ? 'Votre compte n\'a pas encore d\'abonnement actif pour ce contenu.' : 'Créez votre compte gratuit puis choisissez une formule pour tout débloquer.'}</p>`
-    + `<div class="pw-acts">${primary}</div></div>`;
+    + `<div class="pw-acts">${primary}</div><p class="pw-free">${free}</p></div>`;
 }
 
-// Aperçu : on sert la page en coupant la partie réservée (corrigé d'un cas, suite d'une fiche).
+// Non abonné : on sert la page avec son titre, mais tout le contenu est remplacé par l'encadré d'abonnement.
 async function preview(request, env, kind, path, loggedIn) {
   const res = await env.ASSETS.fetch(request);
   const type = res.headers.get('Content-Type') || '';
@@ -101,29 +104,15 @@ async function preview(request, env, kind, path, loggedIn) {
     return redirect(new URL(request.url), loggedIn ? '/tarifs/' : '/connexion/', loggedIn ? null : path);
   }
   const box = paywallHtml(kind, path, loggedIn);
-  let cut = false;
-  let n = 0;
-  const KEEP_FICHE = 2; // encadrés visibles dans l'aperçu d'une fiche
+  const drop = { element(e) { e.remove(); } };
   const rw = new HTMLRewriter().on('body', { element(e) { e.setAttribute('data-preview', ''); } });
   if (kind === 'cases') {
-    rw.on('.case-content > *', {
-      element(e) {
-        if (!cut && /^h[2-4]$/.test(e.tagName) && /^corrig/i.test(decodeURIComponent(e.getAttribute('id') || ''))) {
-          cut = true;
-          e.before(box, { html: true });
-        }
-        if (cut) e.remove();
-      },
-    });
+    rw.on('.case-content', { element(e) { e.setInnerContent(box, { html: true }); } })
+      .on('#q-panel', drop).on('#case-actions', drop).on('.case-bar .cb-rate', drop)
+      .on('.rp-chip', drop).on('.rp-line', drop).on('.hl-tool', drop);
   } else {
-    // fiche : bandeau + 2 premiers encadrés, puis l'encadré d'abonnement en fin de feuille
-    rw.on('.fiche-sheet .box', {
-      element(e) { n++; if (n > KEEP_FICHE) { cut = true; e.remove(); } },
-    }).on('.fiche-sheet > div > *', {
-      element(e) { if (cut && !/\bcols\b/.test(e.getAttribute('class') || '')) e.remove(); },
-    }).on('.fiche-sheet > div', {
-      element(e) { if (!e.getAttribute('class')) e.onEndTag((end) => { end.before(box, { html: true }); }); },
-    });
+    rw.on('.fiche-sheet', { element(e) { e.setInnerContent(box, { html: true }); } })
+      .on('.fiche-tools', drop).on('.fiche-end', drop);
   }
   const out = new Response(rw.transform(res).body, res);
   out.headers.set('Cache-Control', 'private, no-store');

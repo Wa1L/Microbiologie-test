@@ -147,6 +147,10 @@ const groupFam = (g: string) => ficheFamily(g);
       });
       var p = new URLSearchParams(location.search).get('q');
       if (p) q.value = p;
+      if (new URLSearchParams(location.search).get('free') === '1') {
+        state.flag = 'free';
+        document.querySelectorAll('.lchip[data-flag]').forEach(function (x) { x.classList.toggle('on', x.dataset.flag === 'free'); });
+      }
       // consultées récemment
       if (recent.length) {
         var list = document.getElementById('lr-list');

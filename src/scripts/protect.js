@@ -5,6 +5,7 @@
   'use strict';
   var AUTH_KEY = 'sb-zgzsfavsphyslorcfbhh-auth-token';
   var SEL = '.case-content, .fiche-sheet';
+  var NOCOPY = SEL + ', #q-panel';
 
   function inProtected(node) {
     var el = node && (node.nodeType === 1 ? node : node.parentElement);
@@ -17,6 +18,16 @@
   document.addEventListener('contextmenu', function (e) {
     if (!editable(e.target) && inProtected(e.target)) e.preventDefault();
   });
+  // copier / couper : bloqué même quand la sélection est permise (mode surligneur)
+  function blockCopy(e) {
+    var s = window.getSelection();
+    if (!s || s.isCollapsed || editable(e.target)) return;
+    var n = s.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+    var m = s.focusNode, el2 = m && (m.nodeType === 1 ? m : m.parentElement);
+    if ((el && el.closest && el.closest(NOCOPY)) || (el2 && el2.closest && el2.closest(NOCOPY))) e.preventDefault();
+  }
+  document.addEventListener('copy', blockCopy);
+  document.addEventListener('cut', blockCopy);
   // Ctrl/Cmd + P (imprimer) et + S (enregistrer la page)
   document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[ps]$/i.test(e.key) && document.querySelector(SEL)) {
@@ -43,7 +54,7 @@
   }
   function watermark() {
     var hosts = document.querySelectorAll(SEL);
-    if (!hosts.length) return;
+    if (!hosts.length || document.body.hasAttribute('data-preview')) return;
     var d = new Date();
     var label = (who() || 'MicroClinic') + ' · ' + d.toLocaleDateString('fr-FR');
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200">' +
