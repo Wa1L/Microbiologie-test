@@ -85,7 +85,7 @@ Rôle : attirer par Google (« antibiogramme interprétation », « BLSE DEMS »
 
 ## 9. Business plan
 
-**Cible :** étudiants en médecine/pharmacie, internes et candidats au résidanat en Algérie (plusieurs milliers de candidats par an). **Atouts :** contenu déjà écrit (428 cas corrigés, 149 fiches), auteur identifié (Dr Namoune), format adapté à l'examen.
+**Cible :** résidents en DEMS Microbiologie en Algérie, puis internes et étudiants qui consolident leurs bases. **Atouts :** contenu déjà écrit (428 cas corrigés, 149 fiches), auteur identifié (Dr Namoune), format adapté à l'examen.
 
 **Acquisition :** TikTok/Instagram/Facebook (extraits de cas en 30 s), groupes d'étudiants, parrainage (1 mois offert), partenariat avec des délégués de promotion, articles SEO, essai gratuit de 7 jours sur un chapitre.
 
@@ -112,7 +112,7 @@ Le seuil de rentabilité est atteint avec **moins de 10 abonnés annuels** si vo
 
 **Risques :** partage de comptes (limite d'appareils, filigrane) ; copie des contenus (filigrane, accès signé, mentions de droits d'auteur) ; paiement (rester flexible : manuel + automatique) ; saisonnalité (pic avant les examens du DEMS → offre Pass DEMS Microbiologie) ; qualité scientifique (relecture, dates de mise à jour affichées sur chaque fiche).
 
-**Prochaines étapes (les 30 jours) :** valider prix et nom auprès de 20 étudiants → lancer la Phase 1 → ouvrir une liste d'attente par e-mail pendant la construction → bêta fermée → lancement avant la prochaine session de préparation au résidanat.
+**Prochaines étapes (les 30 jours) :** valider prix et nom auprès de 20 étudiants → lancer la Phase 1 → ouvrir une liste d'attente par e-mail pendant la construction → bêta fermée → lancement avant la prochaine période d'examens du DEMS.
 
 ## 10. Nom de la plateforme
 
