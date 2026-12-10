@@ -1,6 +1,8 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import remarkSupersub from 'remark-supersub';
+import { rehypeGermItalics } from './src/lib/germs.js';
+import { rehypeSir } from './src/lib/rehype-sir.js';
 
 const BASE = process.env.SITE_BASE || '/Cas-Clinique-Microbio';
 const OLD = '/Cas-Clinique-Microbio';
@@ -29,5 +31,6 @@ export default defineConfig({
   markdown: {
     gfm: true,
     remarkPlugins: [remarkSupersub, remarkRebase],
+    rehypePlugins: [rehypeGermItalics, rehypeSir],
   },
 });

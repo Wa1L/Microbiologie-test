@@ -1,3 +1,5 @@
+import { icon, partBadge, famBadge } from '../lib/icons.js';
+import { italicizeGerms } from '../lib/germs.js';
 /* Barre de recherche avec autocomplétion instantanée (fiches, chapitres, germes/tags,
  * articles, cas). Utilise /data/suggest.json (public, léger). Clavier : / ou Ctrl+K
  * pour ouvrir, ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer. */
@@ -116,13 +118,19 @@
         g.items.forEach(function (it) {
           var a = el('a', 'sb-item');
           a.href = it.u; a.id = listId + '-' + links.length; a.setAttribute('role', 'option');
-          a.appendChild(el('span', 'sb-ic', it.i || '•'));
+          var ic = el('span', 'sb-ic');
+          var part = (it.u.match(/\/cases\/([^/]+)\//) || [])[1];
+          ic.innerHTML = it.k === 'c' || it.k === 'h' ? partBadge(it.p || part || '', '')
+            : it.k === 'f' ? famBadge(it.fm || 'syndromes', '')
+            : icon(it.k === 't' ? 'tag' : it.k === 'b' ? 'blog' : 'file');
+          a.appendChild(ic);
           var body = el('span', 'sb-body');
           var t = el('span', 'sb-title'); mark(t, it.l, toks); body.appendChild(t);
           var sub = it.k === 'c' ? [it.c, (it.g || []).slice(0, 3).join(' · ')].filter(Boolean).join(' — ')
             : it.k === 't' ? it.n + ' cas' : (it.c || '');
           if (sub) body.appendChild(el('span', 'sb-sub', sub));
           if (it.k === 'c' && it.t) body.appendChild(el('span', 'sb-teaser', it.t));
+          italicizeGerms(body);
           a.appendChild(body);
           list.appendChild(a);
           links.push(a);
@@ -130,7 +138,7 @@
       });
       var all = el('a', 'sb-item sb-all');
       all.href = fullUrl(q); all.id = listId + '-' + links.length; all.setAttribute('role', 'option');
-      all.appendChild(el('span', 'sb-ic', '🔎'));
+      var allIc = el('span', 'sb-ic'); allIc.innerHTML = icon('search'); all.appendChild(allIc);
       var b = el('span', 'sb-body');
       b.appendChild(el('span', 'sb-title', groups.length ? 'Rechercher « ' + q + ' » dans tous les cas' : 'Aucune suggestion — lancer la recherche complète'));
       all.appendChild(b);

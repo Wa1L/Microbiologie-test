@@ -1,0 +1,30 @@
+---
+import { BASE, AUTHOR, BRAND, TAGLINE, totalCases } from '../lib/structure';
+---
+<footer class="site-foot">
+  <div class="sf-in">
+    <div class="sf-grid">
+      <div>
+        <a class="tb-brand" href={`${BASE}/`}><span class="tb-logo">μ</span><span class="tb-name">{BRAND}</span></a>
+        <p>{TAGLINE}. {totalCases} cas cliniques corrigés et des fiches de systématique, par {AUTHOR}.</p>
+      </div>
+      <div>
+        <b>Apprendre</b>
+        <a href={`${BASE}/fiches/`}>Fiches de cours</a>
+        <a href={`${BASE}/cases/`}>Cas cliniques</a>
+        <a href={`${BASE}/recherche/`}>Recherche</a>
+      </div>
+      <div>
+        <b>Plateforme</b>
+        <a href={`${BASE}/blog/`}>Blog & articles</a>
+        <a href={`${BASE}/tarifs/`}>Tarifs</a>
+        <a href={`${BASE}/progres/`}>Mes progrès</a>
+        <a data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
+      </div>
+    </div>
+    <p class="sf-legal">
+      © 2026 {BRAND} · {AUTHOR} · Contenu pédagogique réservé à un usage personnel : reproduction, impression et revente interdites.
+      Il ne remplace ni un avis médical ni les recommandations officielles en vigueur.
+    </p>
+  </div>
+</footer>

@@ -1,0 +1,29 @@
+---
+/* Carte de cas : n°, accroche, germe, type d'exercice, difficulté, statut ; cadenas pour qui n'a pas la formule. */
+import { caseUrl, caseLabel } from '../lib/structure';
+import { isFreeCase } from '../lib/access.js';
+import { icon } from '../lib/icons.js';
+import { germText } from '../lib/germs.js';
+import type { CaseMeta } from '../lib/caseMeta';
+interface Props { part: string; chap: string; stem: string; meta?: CaseMeta }
+const { part, chap, stem, meta } = Astro.props;
+const url = caseUrl(`cases/${part}/${chap}/${stem}.md`);
+const num = caseLabel(stem).replace('Cas ', '');
+const free = isFreeCase(part, chap, stem);
+const DIFF = ['', 'Court', 'Moyen', 'Long'];
+---
+<a class="case-tile" href={url} data-case={url} data-num={num} data-free={free ? '1' : ''}>
+  <span class="ct-num">{num}</span>
+  <span class="ct-title" set:html={germText(meta?.teaser || caseLabel(stem))} />
+  <span class="ct-side">
+    <span class="ct-status"></span>
+    {free ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés" set:html={icon('lock')} />}
+  </span>
+  <span class="ct-meta">
+    {meta?.germ && <span class="ct-germ" set:html={germText(meta.germ)} />}
+    {meta && <span class="ct-type">{meta.type}</span>}
+    {meta && (
+      <span class="ct-diff" data-d={meta.diff} title={`Difficulté estimée : ${DIFF[meta.diff].toLowerCase()} (nombre de questions et longueur du corrigé)`} aria-label={`Difficulté ${meta.diff} sur 3`}><i></i><i></i><i></i></span>
+    )}
+  </span>
+</a>

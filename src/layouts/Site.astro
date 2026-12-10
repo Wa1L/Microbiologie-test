@@ -1,115 +1,49 @@
 ---
+/* Mise en page « vitrine » (accueil, tarifs, blog, compte…). Mêmes barres que l'application :
+ * invité = barre du haut avec « S'abonner », connecté = barre latérale, téléphone = onglets en bas. */
 import '@fontsource-variable/inter';
 import '../styles/global.css';
 import '../styles/site.css';
+import '../styles/ds.css';
+import HeadInit from '../components/HeadInit.astro';
+import TopBar from '../components/TopBar.astro';
+import SideNav from '../components/SideNav.astro';
+import TabBar from '../components/TabBar.astro';
+import Footer from '../components/Footer.astro';
+import ThemeScript from '../components/ThemeScript.astro';
 import { BASE, AUTHOR, BRAND, TAGLINE, totalCases } from '../lib/structure';
 
 interface Props { title: string; description?: string; active?: string; }
 const { title, description = 'Cours, cas cliniques corrigés et articles de microbiologie clinique pour les résidents DEMS Microbiologie.', active = '' } = Astro.props;
-const nav = [
-  { href: `${BASE}/fiches/`, label: 'Fiches de cours', key: 'fiches' },
-  { href: `${BASE}/cases/`, label: 'Cas cliniques', key: 'cases' },
-  { href: `${BASE}/blog/`, label: 'Blog', key: 'blog' },
-  { href: `${BASE}/tarifs/`, label: 'Tarifs', key: 'tarifs' },
-];
 const CF_BEACON = import.meta.env.PUBLIC_CF_BEACON_TOKEN;
 ---
 <!doctype html>
 <html lang="fr" data-base={BASE}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title === BRAND ? `${BRAND} — ${TAGLINE}` : `${title} — ${BRAND}`}</title>
     <meta name="description" content={description} />
     <meta name="author" content={AUTHOR} />
+    <meta name="theme-color" content="#0b1020" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)" />
     <slot name="head" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <link rel="icon" href={`data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="%230b6bcb"/><text x="50" y="68" font-size="52" text-anchor="middle" fill="white" font-family="Arial" font-weight="bold">μ</text></svg>`} />
-    <script is:inline>
-      (function () {
-        var t = null;
-        try { t = localStorage.getItem('ccm_theme'); } catch (e) {}
-        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = t;
-        try {
-          var mp = JSON.parse(localStorage.getItem('mc_plans') || 'null');
-          if (mp && mp.until > Date.now() && localStorage.getItem('sb-zgzsfavsphyslorcfbhh-auth-token')) {
-            var c = document.documentElement.classList;
-            if (mp.p.some(function (x) { return x === 'cas' || x === 'pack' || x === 'pass_dems'; })) c.add('sub-cases');
-            if (mp.p.some(function (x) { return x === 'fiches' || x === 'pack' || x === 'pass_dems'; })) c.add('sub-fiches');
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <HeadInit />
   </head>
-  <body class="mk">
-    <header class="mk-header">
-      <div class="mk-wrap mk-bar">
-        <a class="mk-brand" href={`${BASE}/`}><span class="mk-logo">μ</span>{BRAND}</a>
-        <nav class="mk-nav" id="mk-nav" aria-label="Navigation principale">
-          {nav.map((l) => <a class={l.key === active ? 'on' : ''} href={l.href}>{l.label}</a>)}
-        </nav>
-        <div class="sb sb-compact" data-search-box>
-          <span class="sb-glass" aria-hidden="true">🔍</span>
-          <input type="search" placeholder="Rechercher…" aria-label="Rechercher" autocomplete="off" spellcheck="false" />
-          <kbd class="sb-kbd">/</kbd>
-          <div class="sb-list" role="listbox" aria-label="Suggestions"></div>
-        </div>
-        <div class="mk-actions">
-          <button class="mk-icon" id="mk-theme" aria-label="Changer de thème">🌙</button>
-          <a class="mk-login" data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
-          <a class="mk-cta" href={`${BASE}/tarifs/`}>S'abonner</a>
-          <button class="mk-icon mk-burger" id="mk-burger" aria-label="Menu" aria-expanded="false">☰</button>
-        </div>
-      </div>
-    </header>
+  <body class="mk" data-total-cases={totalCases}>
+    <TopBar active={active} />
+    <SideNav active={active} />
+    <main class="mk-main"><slot /></main>
+    <Footer />
+    <TabBar />
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <main><slot /></main>
-
-    <footer class="mk-footer">
-      <div class="mk-wrap mk-foot-grid">
-        <div>
-          <a class="mk-brand" href={`${BASE}/`}><span class="mk-logo">μ</span>{BRAND}</a>
-          <p>{TAGLINE}. {totalCases} cas cliniques corrigés et des fiches de systématique, par {AUTHOR}.</p>
-        </div>
-        <div>
-          <b>Apprendre</b>
-          <a href={`${BASE}/fiches/`}>Fiches de cours</a>
-          <a href={`${BASE}/cases/`}>Cas cliniques</a>
-          <a href={`${BASE}/recherche/`}>Recherche</a>
-        </div>
-        <div>
-          <b>Plateforme</b>
-          <a href={`${BASE}/blog/`}>Blog & articles</a>
-          <a href={`${BASE}/tarifs/`}>Tarifs</a>
-          <a href={`${BASE}/progres/`}>Mes progrès</a>
-        </div>
-      </div>
-      <div class="mk-wrap mk-legal">
-        © 2026 {BRAND} · Contenu à visée pédagogique : il ne remplace ni un avis médical ni les recommandations officielles en vigueur.
-      </div>
-    </footer>
-
-    <script is:inline>
-      (function () {
-        var b = document.getElementById('mk-burger'), n = document.getElementById('mk-nav');
-        b.addEventListener('click', function () {
-          var open = n.classList.toggle('open');
-          b.setAttribute('aria-expanded', open ? 'true' : 'false');
-        });
-        var t = document.getElementById('mk-theme');
-        function paint() { t.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; }
-        paint();
-        t.addEventListener('click', function () {
-          var v = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-          document.documentElement.dataset.theme = v;
-          try { localStorage.setItem('ccm_theme', v); } catch (e) {}
-          paint();
-        });
-      })();
-    </script>
-      <script>
+    <ThemeScript />
+    <script>
+      import '../scripts/app.js';
       import '../scripts/sync.js';
       import '../scripts/search-box.js';
     </script>

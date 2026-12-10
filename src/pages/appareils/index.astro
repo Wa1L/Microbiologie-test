@@ -28,6 +28,7 @@ import Site from '../../layouts/Site.astro';
   <script>
     import { sb, BASE, deviceId, setAccessCookie } from '../../scripts/supabase-client.js';
     import { el, fdate } from '../../scripts/ui.js';
+    import { icon } from '../../lib/icons.js';
     const params = new URLSearchParams(location.search);
     const raw = params.get('next') || '';
     const next = /^\/(?!\/)[\w\-\/.%?=&]*$/.test(raw) ? raw : '';
@@ -56,7 +57,7 @@ import Site from '../../layouts/Site.astro';
       for (const r of rows || []) {
         const isMe = r.device_id === me;
         list.append(el('div', { class: 'dv-row' },
-          el('span', { class: 'ic' }, /Android|iPhone/.test(r.label || '') ? '📱' : '💻'),
+          (() => { const s = el('span', { class: 'card-ic' }); s.innerHTML = icon(/Android|iPhone/.test(r.label || '') ? 'phone' : 'laptop'); return s; })(),
           el('div', {}, el('b', {}, r.label || 'Appareil'), el('small', {}, 'ajouté le ' + fdate(r.first_seen) + ' · dernière utilisation le ' + fdate(r.last_seen))),
           isMe ? el('span', { class: 'here' }, 'Cet appareil') : el('button', { type: 'button', onclick: () => remove(r.device_id, me) }, 'Retirer'),
         ));

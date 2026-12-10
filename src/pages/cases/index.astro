@@ -2,6 +2,12 @@
 import Base from '../../layouts/Base.astro';
 import { parts, BASE, caseUrl, caseLabel, totalCases } from '../../lib/structure';
 import { isFreeCase } from '../../lib/access.js';
+import { icon, partBadge } from '../../lib/icons.js';
+import { germText } from '../../lib/germs.js';
+import CaseCard from '../../components/CaseCard.astro';
+import { caseMeta } from '../../lib/caseMeta';
+const meta = await caseMeta();
+const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.cases.filter((f) => isFreeCase(p.slug, c.slug, f)).length, 0), 0);
 ---
 <Base title="Cas cliniques" active="cases" page="cases" width="wide">
   <div class="lib-head">
@@ -9,62 +15,55 @@ import { isFreeCase } from '../../lib/access.js';
       <h1 class="page-title">Cas cliniques</h1>
       <p class="page-lede">{totalCases} cas corrigés, classés par partie et par chapitre. Ouvrez un chapitre ou tapez directement un numéro de cas.</p>
     </div>
-    <a class="btn btn-primary" id="cx-next" href="#" hidden>▶ Continuer</a>
+    <a class="btn is-main" id="cx-next" href="#" hidden><Fragment set:html={icon('play')} /> <span>Continuer</span></a>
   </div>
 
   <div class="lib-tools">
     <div class="lib-search">
-      <span aria-hidden="true">🔍</span>
+      <span aria-hidden="true" set:html={icon('search')} />
       <input id="cx-q" type="search" placeholder="Chapitre ou n° de cas (ex. 14.2, urinaires, méningites…)" autocomplete="off" aria-label="Filtrer les cas" />
       <span class="lib-count" id="cx-count">{totalCases}</span>
     </div>
-    <div class="lib-chips" role="group" aria-label="Statut">
-      <button type="button" class="lchip on" data-st="">Tous</button>
-      <button type="button" class="lchip" data-st="todo">○ À faire</button>
-      <button type="button" class="lchip" data-st="fav">★ À revoir</button>
-      <button type="button" class="lchip" data-st="done">✔ Terminés</button>
-      <button type="button" class="lchip" data-st="free">🎁 Gratuits</button>
+    <div class="seg" role="group" aria-label="Statut">
+      <button type="button" class="on" data-st="" aria-pressed="true">Tous <span class="n" data-n="">{totalCases}</span></button>
+      <button type="button" data-st="todo" aria-pressed="false"><Fragment set:html={icon('circle')} />À faire <span class="n" data-n="todo">{totalCases}</span></button>
+      <button type="button" data-st="fav" aria-pressed="false"><Fragment set:html={icon('bookmark')} />À revoir <span class="n" data-n="fav">0</span></button>
+      <button type="button" data-st="done" aria-pressed="false"><Fragment set:html={icon('check-circle')} />Terminés <span class="n" data-n="done">0</span></button>
+      <button type="button" data-st="free" class="seg-free" aria-pressed="false"><Fragment set:html={icon('gift')} />Gratuits <span class="n" data-n="free">{freeTotal}</span></button>
     </div>
   </div>
 
   <div class="part-tabs" role="tablist">
     <button type="button" class="ptab on" data-part="" role="tab">Toutes <span>{totalCases}</span></button>
     {parts.map((p) => (
-      <button type="button" class="ptab" data-part={p.slug} role="tab">{p.icon} {p.title} <span>{p.count}</span></button>
+      <button type="button" class="ptab" data-part={p.slug} role="tab"><Fragment set:html={partBadge(p.slug, 'sm')} />{p.title} <span>{p.count}</span></button>
     ))}
   </div>
 
   {parts.map((p) => (
     <section class="cx-part" id={p.slug} data-part={p.slug}>
-      <h2 class="cx-part-h">{p.icon} {p.roman} · {p.title}</h2>
+      <h2 class="cx-part-h"><Fragment set:html={partBadge(p.slug)} />{p.roman} · {p.title}</h2>
       {p.chapters.map((c) => (
         <details class="cx-chap" data-chap={`${p.slug}/${c.slug}`} data-q={`${c.title} ${p.title}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')}>
           <summary>
             <span class="cx-title">{c.title}</span>
             <span class="cx-meta"><span class="cx-done">0</span> / {c.count}</span>
             <span class="cx-bar"><i></i></span>
-            <span class="cx-arrow">▾</span>
+            <span class="cx-arrow" set:html={icon('chevron')} />
           </summary>
           <div class="case-grid">
-            {c.cases.map((f) => {
-              const url = caseUrl(`cases/${p.slug}/${c.slug}/${f}.md`);
-              const free = isFreeCase(p.slug, c.slug, f);
-              return (
-                <a class="case-tile" href={url} data-case={url} data-num={caseLabel(f).replace('Cas ', '')} data-free={free ? '1' : ''}>
-                  <span class="ct-num">{caseLabel(f).replace('Cas ', '')}</span>
-                  {caseLabel(f)}
-                  {free ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés">🔒</span>}
-                  <span class="ct-status"></span>
-                </a>
-              );
-            })}
+            {c.cases.map((f) => <CaseCard part={p.slug} chap={c.slug} stem={f} meta={meta[f]} />)}
           </div>
           <a class="cx-open" href={`${BASE}/cases/${p.slug}/${c.slug}/`}>Voir la page du chapitre →</a>
         </details>
       ))}
     </section>
   ))}
-  <div class="lib-empty" id="cx-empty" hidden>Aucun cas ne correspond à ces filtres.</div>
+  <div class="empty" id="cx-empty" hidden>
+    <span class="ic-wrap" set:html={icon('search')} />
+    <p id="cx-empty-t">Aucun cas ne correspond à ces filtres.</p>
+    <button type="button" class="btn btn-sm" id="cx-reset">Voir tous les cas</button>
+  </div>
 
   <script is:inline>
     (function () {
@@ -74,6 +73,20 @@ import { isFreeCase } from '../../lib/access.js';
       function has(store, url) { for (var k in store) { if (k.slice(-url.length) === url) return true; } return false; }
       var tiles = Array.prototype.slice.call(document.querySelectorAll('.cx-chap .case-tile'));
       tiles.forEach(function (t) { t._done = has(prog, t.dataset.case); t._fav = has(fav, t.dataset.case); });
+      function counts() {
+        var c = { '': tiles.length, todo: 0, fav: 0, done: 0 };
+        tiles.forEach(function (t) { if (t._done) c.done++; else c.todo++; if (t._fav) c.fav++; });
+        Object.keys(c).forEach(function (k) { var e = document.querySelector('.seg .n[data-n="' + k + '"]'); if (e) e.textContent = c[k]; });
+      }
+      counts();
+      document.addEventListener('ccm:progress', function () { prog = read('ccm_progress_v1'); fav = read('ccm_fav_v1'); tiles.forEach(function (t) { t._done = has(prog, t.dataset.case); t._fav = has(fav, t.dataset.case); }); counts(); });
+      var EMPTY = {
+        fav: 'Rien à revoir — commencez par le chapitre 1.',
+        done: 'Aucun cas terminé pour l\'instant — commencez par le chapitre 1.',
+        todo: 'Bravo, tout est terminé ici.',
+        '': 'Aucun cas ne correspond à cette recherche.',
+        free: 'Aucun cas gratuit ne correspond.'
+      };
 
       // progression par chapitre + premier cas à faire
       var next = null;
@@ -85,7 +98,7 @@ import { isFreeCase } from '../../lib/access.js';
         if (d === ts.length && d) ch.classList.add('complete');
       });
       var nb = document.getElementById('cx-next');
-      if (next && Object.keys(prog).length) { nb.href = next.href; nb.textContent = '▶ Continuer : Cas ' + next.dataset.num; nb.hidden = false; }
+      if (next && Object.keys(prog).length) { nb.href = next.href; nb.querySelector('span').textContent = 'Continuer : Cas ' + next.dataset.num; nb.hidden = false; }
 
       var state = { part: '', st: '' };
       var q = document.getElementById('cx-q');
@@ -113,16 +126,21 @@ import { isFreeCase } from '../../lib/access.js';
         });
         document.getElementById('cx-count').textContent = n;
         document.getElementById('cx-empty').hidden = n > 0;
+        document.getElementById('cx-empty-t').textContent = q.value.trim() ? EMPTY[''] : (EMPTY[state.st] || EMPTY['']);
         // n° exact : ouvrir directement avec Entrée
         q.dataset.go = '';
         if (numQ) { var hit = tiles.filter(function (t) { return t.dataset.num === numQ; })[0]; if (hit) q.dataset.go = hit.href; }
       }
       q.addEventListener('input', apply);
       q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && q.dataset.go) location.href = q.dataset.go; });
-      document.querySelectorAll('.lchip[data-st]').forEach(function (b) {
+      function setSt(v) {
+        state.st = v;
+        document.querySelectorAll('.seg button[data-st]').forEach(function (x) { var on = x.dataset.st === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      }
+      document.getElementById('cx-reset').addEventListener('click', function () { q.value = ''; setSt(''); selectPart(''); });
+      document.querySelectorAll('.seg button[data-st]').forEach(function (b) {
         b.addEventListener('click', function () {
-          state.st = b.dataset.st;
-          document.querySelectorAll('.lchip[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); });
+          setSt(b.dataset.st);
           if (!state.st && !q.value) document.querySelectorAll('.cx-chap').forEach(function (c) { c.open = false; });
           apply();
         });

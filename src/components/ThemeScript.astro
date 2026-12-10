@@ -1,0 +1,16 @@
+<script is:inline>
+  (function () {
+    var d = document.documentElement;
+    function set(v, remember) {
+      d.dataset.theme = v;
+      if (remember) { try { localStorage.setItem('ccm_theme', v); } catch (e) {} }
+    }
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+      b.addEventListener('click', function () { set(d.dataset.theme === 'dark' ? 'light' : 'dark', true); });
+    });
+    // tant que l'utilisateur n'a rien choisi, on suit le réglage du téléphone
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var follow = function () { var t = null; try { t = localStorage.getItem('ccm_theme'); } catch (e) {} if (!t) set(mq.matches ? 'dark' : 'light', false); };
+    if (mq.addEventListener) mq.addEventListener('change', follow);
+  })();
+</script>

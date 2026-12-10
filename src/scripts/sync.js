@@ -15,7 +15,12 @@
     a.textContent = hasSession ? 'Mon compte' : 'Connexion';
     a.setAttribute('href', BASE + (hasSession ? 'compte/' : 'connexion/'));
   });
-  if (!hasSession) { try { localStorage.removeItem('mc_plans'); } catch (e) {} return; }
+  function toGuest() {
+    try { localStorage.removeItem('mc_plans'); localStorage.removeItem('mc_admin'); } catch (e) {}
+    var c = document.documentElement.classList;
+    c.remove('authed', 'is-admin', 'sub-cases', 'sub-fiches'); c.add('guest');
+  }
+  if (!hasSession) { toGuest(); return; }
 
   // cookie d'appareil (lu par le Worker) — même logique que deviceId() dans supabase-client.js
   try {
@@ -57,8 +62,14 @@
 
     sb.auth.getSession().then(function (r) {
       var s = r.data && r.data.session;
-      if (!s) { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} return; }
+      if (!s) { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} toGuest(); return; }
       uid = s.user.id;
+      // compte administrateur : affiche « Admin » dans la barre latérale (l'accès réel est vérifié côté serveur)
+      sb.rpc('is_admin').then(function (r) {
+        var adm = !r.error && r.data === true;
+        set('mc_admin', adm ? '1' : '0');
+        document.documentElement.classList.toggle('is-admin', adm);
+      });
       // formules actives → masque les cadenas pour l'abonné (vérification réelle : Worker)
       sb.from('subscriptions').select('plan, ends_at').eq('user_id', uid).eq('status', 'active').gt('ends_at', new Date().toISOString())
         .then(function (r) {

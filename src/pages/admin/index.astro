@@ -103,11 +103,11 @@ import Site from '../../layouts/Site.astro';
         (profs || []).forEach((p) => (people[p.id] = p));
       }
       list.textContent = '';
-      if (!rows || !rows.length) { list.append(el('p', { class: 'mk-sub' }, tab === 'pending' ? 'Aucune demande en attente. 🎉' : 'Aucune demande traitée.')); return; }
+      if (!rows || !rows.length) { list.append(el('p', { class: 'mk-sub' }, tab === 'pending' ? 'Aucune demande en attente.' : 'Aucune demande traitée.')); return; }
       for (const r of rows) {
         const p = people[r.user_id] || {};
         const acts = el('div', { class: 'acts' });
-        if (r.receipt_path) acts.append(el('button', { type: 'button', onclick: () => viewReceipt(r.receipt_path, r.reference) }, '🧾 Voir le reçu'));
+        if (r.receipt_path) acts.append(el('button', { type: 'button', onclick: () => viewReceipt(r.receipt_path, r.reference) }, 'Voir le reçu'));
         if (r.status === 'pending') {
           acts.append(
             el('button', { type: 'button', class: 'ok', disabled: !r.receipt_path, onclick: (e: Event) => approve(r, e.currentTarget as HTMLButtonElement) }, '✓ Valider'),
@@ -160,7 +160,7 @@ import Site from '../../layouts/Site.astro';
         exp.length ? el('table', { class: 'tbl' },
           el('tr', {}, el('th', {}, 'Compte'), el('th', {}, 'Formule'), el('th', {}, 'Fin'), el('th', {}, '')),
           exp.map((x: any) => el('tr', {}, el('td', {}, x.email), el('td', {}, PLAN_LABELS[x.plan] || x.plan), el('td', {}, fdate(x.ends_at)),
-            el('td', {}, el('a', { href: 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre abonnement MicroClinic expire bientôt') }, '✉️ Relancer'))))
+            el('td', {}, el('a', { href: 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre abonnement MicroClinic expire bientôt') }, 'Relancer par e-mail'))))
         ) : el('p', { class: 'muted' }, 'Aucun abonnement n\'expire bientôt.')));
     }
 
@@ -217,7 +217,7 @@ import Site from '../../layouts/Site.astro';
             if (!confirm('Réinitialiser les appareils de ' + u.email + ' ? (il pourra se reconnecter sur 2 nouveaux appareils)')) return;
             const { error } = await sb.rpc('admin_reset_devices', { uid: u.id });
             if (error) alert(error.message); else { alert('Appareils réinitialisés.'); loadUsers(u.email); }
-          } }, '📱 Réinitialiser les appareils'),
+          } }, 'Réinitialiser les appareils'),
         ),
       );
     }

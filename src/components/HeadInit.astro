@@ -1,0 +1,24 @@
+---
+/* Script de tête commun : thème (réglage du téléphone au premier passage, puis choix mémorisé),
+ * mode invité / connecté (choisit la mise en page), formules actives et compte admin. */
+---
+<script is:inline>
+  (function () {
+    var d = document.documentElement, c = d.classList, t = null, ls = null;
+    try { ls = window.localStorage; t = ls.getItem('ccm_theme'); } catch (e) {}
+    if (t !== 'dark' && t !== 'light') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    d.dataset.theme = t;
+    var authed = false;
+    try { authed = !!(ls && ls.getItem('sb-zgzsfavsphyslorcfbhh-auth-token')); } catch (e) {}
+    c.add(authed ? 'authed' : 'guest');
+    if (!authed) return;
+    try {
+      if (ls.getItem('mc_admin') === '1') c.add('is-admin');
+      var mp = JSON.parse(ls.getItem('mc_plans') || 'null');
+      if (mp && mp.until > Date.now()) {
+        if (mp.p.some(function (x) { return x === 'cas' || x === 'pack' || x === 'pass_dems'; })) c.add('sub-cases');
+        if (mp.p.some(function (x) { return x === 'fiches' || x === 'pack' || x === 'pass_dems'; })) c.add('sub-fiches');
+      }
+    } catch (e) {}
+  })();
+</script>

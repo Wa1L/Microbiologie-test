@@ -12,7 +12,7 @@ const { rip, holder } = access.payment;
       <div class="mk-card pay-box">
         <h3>1. Choisissez votre formule</h3>
         <select id="pay-plan" class="pay-input" aria-label="Formule"><option>Chargement…</option></select>
-        <button class="mk-btn pay-btn" id="pay-create" type="button">Obtenir mes instructions de paiement</button>
+        <button class="mk-btn is-main pay-btn" id="pay-create" type="button">Obtenir mes instructions de paiement</button>
         <p class="pay-msg" id="pay-msg" role="status" aria-live="polite"></p>
       </div>
 
@@ -69,7 +69,7 @@ const { rip, holder } = access.payment;
     let uid = '';
 
     document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copié ✓'; } catch { b.textContent = 'Sélectionnez le RIP'; }
+      try { await navigator.clipboard.writeText(b.dataset.copy!); b.textContent = 'Copié'; } catch { b.textContent = 'Sélectionnez le RIP'; }
       setTimeout(() => (b.textContent = 'Copier'), 2000);
     }));
 
@@ -105,7 +105,7 @@ const { rip, holder } = access.payment;
         if (r.status === 'pending') {
           const note = el('span', { class: 'meta' });
           if (r.receipt_path) {
-            box.append(el('div', { class: 'meta ok' }, '✓ Reçu envoyé — vérification en cours.'));
+            box.append(el('div', { class: 'meta ok' }, 'Reçu envoyé — vérification en cours.'));
           } else {
             const file = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf' }) as HTMLInputElement;
             const send = el('button', { type: 'button', class: 'mini primary', onclick: () => upload(r, file, send as HTMLButtonElement, note) }, 'Envoyer le reçu');

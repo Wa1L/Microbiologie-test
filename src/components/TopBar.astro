@@ -1,0 +1,36 @@
+---
+import { BASE, BRAND } from '../lib/structure';
+import { icon } from '../lib/icons.js';
+interface Props { active?: string }
+const { active = '' } = Astro.props;
+const path = Astro.url.pathname;
+const nav = [
+  { href: `${BASE}/fiches/`, label: 'Fiches', key: 'fiches' },
+  { href: `${BASE}/cases/`, label: 'Cas cliniques', key: 'cases' },
+  { href: `${BASE}/blog/`, label: 'Blog', key: 'blog' },
+  { href: `${BASE}/tarifs/`, label: 'Tarifs', key: 'tarifs' },
+];
+const on = (l: { href: string; key: string }) => l.key === active || path.startsWith(l.href);
+---
+<header class="topbar">
+  <div class="tb-in">
+    <a class="tb-brand" href={`${BASE}/`} aria-label={`${BRAND} — accueil`}><span class="tb-logo">μ</span><span class="tb-name">{BRAND}</span></a>
+    <nav class="tb-nav" aria-label="Navigation principale">
+      {nav.map((l) => <a class={on(l) ? 'on' : ''} aria-current={on(l) ? 'page' : undefined} href={l.href}>{l.label}</a>)}
+    </nav>
+    <div class="sb tb-search" data-search-box>
+      <span class="sb-glass" set:html={icon('search')} />
+      <input type="search" placeholder="Rechercher un germe, un antibiotique, une fiche…" aria-label="Rechercher" autocomplete="off" spellcheck="false" />
+      <kbd class="sb-kbd">/</kbd>
+      <div class="sb-list" role="listbox" aria-label="Suggestions"></div>
+    </div>
+    <div class="tb-actions">
+      <a class="tb-icon tb-search-btn" href={`${BASE}/recherche/`} aria-label="Rechercher" set:html={icon('search')} />
+      <button type="button" class="tb-icon" data-theme-toggle aria-label="Changer de thème">
+        <span class="i-moon" set:html={icon('moon')} /><span class="i-sun" set:html={icon('sun')} />
+      </button>
+      <a class="tb-login" data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
+      <a class="tb-sub" href={`${BASE}/tarifs/`}>S'abonner</a>
+    </div>
+  </div>
+</header>

@@ -1,0 +1,58 @@
+---
+import { parts, BASE, totalCases } from '../lib/structure';
+import { icon, partBadge } from '../lib/icons.js';
+interface Props { active?: string }
+const { active = '' } = Astro.props;
+const path = Astro.url.pathname;
+const main = [
+  { href: `${BASE}/progres/`, ic: 'dashboard', label: 'Tableau de bord', key: 'progres' },
+  { href: `${BASE}/cases/`, ic: 'cases', label: 'Cas cliniques', key: 'cases', count: totalCases },
+  { href: `${BASE}/fiches/`, ic: 'fiches', label: 'Fiches de cours', key: 'fiches' },
+  { href: `${BASE}/recherche/`, ic: 'search', label: 'Recherche', key: 'recherche' },
+];
+const more = [
+  { href: `${BASE}/blog/`, ic: 'blog', label: 'Blog', key: 'blog' },
+  { href: `${BASE}/tarifs/`, ic: 'card', label: 'Tarifs', key: 'tarifs' },
+  { href: `${BASE}/compte/`, ic: 'user', label: 'Mon compte', key: 'compte' },
+];
+const isOn = (l: { href: string; key: string }) => l.key === active || path.startsWith(l.href);
+---
+<aside class="sidebar" aria-label="Espace d'étude">
+  <div class="side-card">
+    <div class="sc-row">
+      <span class="sc-flame" id="sc-flame" set:html={icon('flame')} />
+      <div><b id="sc-streak">0 jour</b><span>de série</span></div>
+      <div class="sc-goal" id="sc-goal" title="Objectif du jour"></div>
+    </div>
+    <div class="side-progress">
+      <div class="sp-label"><span>Progression</span><span id="sp-pct">…</span></div>
+      <div class="mini-track"><div class="mini-fill" id="sp-fill"></div></div>
+    </div>
+  </div>
+  <div class="sidebar-inner">
+    <nav class="nav-group">
+      {main.map((l) => (
+        <a class={`nav-link${isOn(l) ? ' active' : ''}`} aria-current={isOn(l) ? 'page' : undefined} href={l.href}>
+          <span class="nl-icon" set:html={icon(l.ic)} />{l.label}{l.count && <span class="nl-count">{l.count}</span>}
+        </a>
+      ))}
+    </nav>
+    <nav class="nav-group" aria-label="Parties">
+      <div class="nav-group-title">Parties</div>
+      {parts.map((p) => (
+        <a class={`nav-link${path.includes(`/cases/${p.slug}/`) ? ' active' : ''}`} href={`${BASE}/cases/#${p.slug}`}>
+          <Fragment set:html={partBadge(p.slug, 'sm')} />
+          <span class="nl-text">{p.title}</span>
+          <span class="nl-count">{p.count}</span>
+        </a>
+      ))}
+    </nav>
+    <nav class="nav-group" aria-label="Plateforme">
+      <div class="nav-group-title">Plateforme</div>
+      {more.map((l) => (
+        <a class={`nav-link${isOn(l) ? ' active' : ''}`} href={l.href}><span class="nl-icon" set:html={icon(l.ic)} />{l.label}</a>
+      ))}
+      <a class={`nav-link nav-admin${path.startsWith(`${BASE}/admin/`) ? ' active' : ''}`} href={`${BASE}/admin/`}><span class="nl-icon" set:html={icon('admin')} />Admin</a>
+    </nav>
+  </div>
+</aside>

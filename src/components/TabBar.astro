@@ -1,0 +1,20 @@
+---
+import { BASE } from '../lib/structure';
+import { icon } from '../lib/icons.js';
+const path = Astro.url.pathname;
+const tabs = [
+  { href: `${BASE}/`, ic: 'home', label: 'Accueil', exact: true },
+  { href: `${BASE}/cases/`, ic: 'cases', label: 'Cas' },
+  { href: `${BASE}/fiches/`, ic: 'fiches', label: 'Fiches' },
+  { href: `${BASE}/recherche/`, ic: 'search', label: 'Recherche' },
+  { href: `${BASE}/progres/`, ic: 'chart', label: 'Progrès' },
+];
+const on = (t: { href: string; exact?: boolean }) => (t.exact ? path === t.href : path.startsWith(t.href));
+---
+<nav class="tabbar" aria-label="Navigation">
+  {tabs.map((t) => (
+    <a class={on(t) ? 'on' : ''} aria-current={on(t) ? 'page' : undefined} href={t.href}>
+      <Fragment set:html={icon(t.ic)} /><span>{t.label}</span>
+    </a>
+  ))}
+</nav>

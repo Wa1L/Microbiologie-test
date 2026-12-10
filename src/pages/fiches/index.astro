@@ -3,6 +3,8 @@ import Base from '../../layouts/Base.astro';
 import { getCollection } from 'astro:content';
 import { BASE } from '../../lib/structure';
 import { isFreeFiche } from '../../lib/access.js';
+import { icon, famBadge, ficheFamily } from '../../lib/icons.js';
+import { germHtml, germText } from '../../lib/germs.js';
 
 const fiches = (await getCollection('fiches')).sort((a, b) => a.data.order - b.data.order);
 const strip = (t: string) => t.replace(/<[^>]+>/g, '');
@@ -16,15 +18,15 @@ const FAMILY: Record<string, string> = {
 };
 const fam = (g: string) => FAMILY[g] ?? 'synd';
 const FAMILIES = [
-  { k: 'bact', l: 'Bactéries', i: '🧫' }, { k: 'virus', l: 'Virus', i: '🦠' },
-  { k: 'synd', l: 'Infections & syndromes', i: '🩺' }, { k: 'atb', l: 'Antibiotiques & prévention', i: '💊' },
-  { k: 'myco', l: 'Mycologie & parasitologie', i: '🍄' },
+  { k: 'bact', l: 'Bactéries', f: 'bacteria' }, { k: 'virus', l: 'Virus', f: 'virus' },
+  { k: 'synd', l: 'Infections & syndromes', f: 'syndromes' }, { k: 'atb', l: 'Antibiotiques & prévention', f: 'antibiotics' },
+  { k: 'myco', l: 'Mycologie & parasitologie', f: 'myco' },
 ].filter((f) => fiches.some((x) => fam(x.data.part) === f.k));
 const slug = (g: string) => 'g-' + norm(g).replace(/[^a-z0-9]+/g, '-');
 const kind = (t?: string) => /virale/i.test(t ?? '') ? 'Systématique virale' : /bact/i.test(t ?? '') ? 'Systématique bactérienne' : 'Fiche de révision';
 const freeCount = fiches.filter((f) => isFreeFiche(f.id)).length;
 const groups = ['Bactériologie', 'Fondamentale Bactérienne', 'Gastro-Entériques Bactériennes', 'Infections à Staphylococcus', 'Infections Cutanées Bactériennes', 'Infections Urinaires', 'Virologie', 'Infections respiratoires virales', 'Infections virales du SNC', 'Infections bactériennes du SNC', 'Infections cutanées virales', 'Zoonoses Virales', 'Zoonoses Bactériennes', 'Techniques de Diagnostic en Virologie', 'Infections virales néonatales', "Infections chez l'ID et le greffé", 'Chimiothérapie antivirale', 'Infections associées aux soins', 'Infections ostéoarticulaires', 'IST et Infections Génitales', 'Infections Bactérienne Maternofoetale', 'Infections Respiratoires bactériennes', 'Vaccination et Sérothérapie', 'Les Antibiotiques', 'Mix', 'Mycologie', 'Parasitologie', 'Autre'];
-const ICONS = { 'Bactériologie': '🧫', 'Fondamentale Bactérienne': '🧪', 'Gastro-Entériques Bactériennes': '🍽️', 'Infections à Staphylococcus': '🟡', 'Infections Cutanées Bactériennes': '🩸', 'Infections Urinaires': '💧', 'Virologie': '🦠', 'Infections respiratoires virales': '🫁', 'Infections virales du SNC': '🧠', 'Infections bactériennes du SNC': '🤒', 'Infections cutanées virales': '🩹', 'Zoonoses Virales': '🐾', 'Zoonoses Bactériennes': '🐄', 'Techniques de Diagnostic en Virologie': '🔬', 'Infections virales néonatales': '👶', "Infections chez l'ID et le greffé": '🛡️', 'Chimiothérapie antivirale': '💊', 'Infections associées aux soins': '🏥', 'Infections ostéoarticulaires': '🦴', 'IST et Infections Génitales': '🧬', 'Infections Bactérienne Maternofoetale': '🤰', 'Infections Respiratoires bactériennes': '🤧', 'Vaccination et Sérothérapie': '💉', 'Les Antibiotiques': '⚗️', 'Mix': '🔀', 'Mycologie': '🍄', 'Parasitologie': '🪱', 'Autre': '🗂️' };
+const groupFam = (g: string) => ficheFamily(g);
 ---
 <Base title="Fiches de cours" active="fiches" page="fiches" width="wide">
   <div class="lib-head">
@@ -36,15 +38,15 @@ const ICONS = { 'Bactériologie': '🧫', 'Fondamentale Bactérienne': '🧪', '
 
   <div class="lib-tools" id="lib-tools">
     <div class="lib-search">
-      <span aria-hidden="true">🔍</span>
+      <span aria-hidden="true" set:html={icon('search')} />
       <input id="lib-q" type="search" placeholder="Filtrer : Neisseria, hépatite, méningite…" autocomplete="off" aria-label="Filtrer les fiches" />
       <span class="lib-count" id="lib-count">{fiches.length}</span>
     </div>
     <div class="lib-chips" role="group" aria-label="Familles">
       <button type="button" class="lchip on" data-fam="">Toutes</button>
-      {FAMILIES.map((f) => <button type="button" class="lchip" data-fam={f.k}>{f.i} {f.l}</button>)}
-      {freeCount > 0 && <button type="button" class="lchip" data-flag="free">🎁 Gratuites</button>}
-      <button type="button" class="lchip" data-flag="unread">○ Pas encore lues</button>
+      {FAMILIES.map((f) => <button type="button" class="lchip" data-fam={f.k}><span class={`fam-dot fam-${f.f}`}></span>{f.l}</button>)}
+      {freeCount > 0 && <button type="button" class="lchip" data-flag="free"><Fragment set:html={icon('gift')} />Gratuites</button>}
+      <button type="button" class="lchip" data-flag="unread"><Fragment set:html={icon('circle')} />Pas encore lues</button>
     </div>
   </div>
 
@@ -57,7 +59,7 @@ const ICONS = { 'Bactériologie': '🧫', 'Fondamentale Bactérienne': '🧪', '
     <nav class="lib-nav" aria-label="Catégories">
       {FAMILIES.map((f) => (
         <div class="ln-fam" data-fam={f.k}>
-          <div class="ln-title">{f.i} {f.l}</div>
+          <div class="ln-title"><span class={`fam-dot fam-${f.f}`}></span>{f.l}</div>
           {groups.filter((g) => fam(g) === f.k && fiches.some((x) => x.data.part === g)).map((g) => (
             <a href={`#${slug(g)}`} data-sec={slug(g)}>{g}<span>{fiches.filter((x) => x.data.part === g).length}</span></a>
           ))}
@@ -71,23 +73,27 @@ const ICONS = { 'Bactériologie': '🧫', 'Fondamentale Bactérienne': '🧪', '
         if (!list.length) return null;
         return (
           <section class="lib-sec" id={slug(g)} data-fam={fam(g)}>
-            <h2 class="lib-sec-h">{ICONS[g]} {g} <span class="chip plain">{list.length}</span></h2>
+            <h2 class="lib-sec-h"><Fragment set:html={famBadge(groupFam(g))} /><span set:html={germText(g)} /> <span class="chip plain">{list.length}</span></h2>
             <div class="lib-grid">
               {list.map((f) => (
                 <a class="frow" href={`${BASE}/fiches/${f.id}/`} data-id={f.id}
                    data-q={norm(`${f.data.title} ${f.data.subtitle ?? ''} ${g} ${f.id.replace(/-/g, ' ')}`)}
                    data-free={isFreeFiche(f.id) ? '1' : ''}>
-                  <span class="fr-ic">{ICONS[g]}</span>
-                  <span class="fr-txt"><b set:html={f.data.title} /><small>{kind(f.data.subtitle)}</small></span>
-                  <span class="fr-read" title="Déjà consultée">✓</span>
-                  {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés">🔒</span>}
+                  <span class="fr-ic" set:html={famBadge(ficheFamily(g, f.data.subtitle, strip(f.data.title)))} />
+                  <span class="fr-txt"><b set:html={germHtml(f.data.title)} /><small>{kind(f.data.subtitle)}</small></span>
+                  <span class="fr-read" title="Déjà consultée" set:html={icon('check-circle')} />
+                  {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés" set:html={icon('lock')} />}
                 </a>
               ))}
             </div>
           </section>
         );
       })}
-      <div class="lib-empty" id="lib-empty" hidden>Aucune fiche ne correspond. <button type="button" class="btn btn-sm" id="lib-reset">Effacer les filtres</button></div>
+      <div class="empty" id="lib-empty" hidden>
+        <span class="ic-wrap" set:html={icon('search')} />
+        <p>Aucune fiche ne correspond — essayez « Neisseria » ou « hépatite ».</p>
+        <button type="button" class="btn btn-sm" id="lib-reset">Effacer les filtres</button>
+      </div>
     </div>
   </div>
 

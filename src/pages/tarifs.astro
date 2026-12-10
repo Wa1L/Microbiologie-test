@@ -1,6 +1,7 @@
 ---
 import Site from '../layouts/Site.astro';
 import { BASE, totalCases } from '../lib/structure';
+import { icon } from '../lib/icons.js';
 const plans = [
   { name: 'Gratuit', price: '0 DA', year: 'Pour découvrir', items: ['Blog et articles', 'Cas et fiches en accès libre', 'Compte et progression synchronisée'], cta: 'Créer un compte', href: `${BASE}/connexion/`, hot: false },
   { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Lecture en ligne sur tous vos appareils', 'Mises à jour incluses'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=fiches&period=yearly`, hot: false },
@@ -17,7 +18,7 @@ const faq = [
 <Site title="Tarifs" active="tarifs" description="Abonnements mensuels et annuels aux fiches de cours et aux cas cliniques de microbiologie.">
   <section class="mk-section">
     <div class="mk-wrap">
-      <p id="locked-note" class="mk-note" hidden style="margin:0 0 24px">🔒 Ce contenu fait partie de l'abonnement. Choisissez la formule qui vous convient ci-dessous.</p>
+      <p id="locked-note" class="mk-note" hidden style="margin:0 0 24px"><Fragment set:html={icon('lock')} /> Ce contenu fait partie de l'abonnement. Choisissez la formule qui vous convient ci-dessous.</p>
       <h1 class="mk-h2">Tarifs simples, sans surprise</h1>
       <p class="mk-sub">Mensuel ou annuel. L'annuel revient à environ 1 000 DA par mois. Paiement simple par BaridiMob ou CCP.</p>
       <div class="mk-price">
@@ -27,7 +28,7 @@ const faq = [
             <div class="mk-amount">{p.price} {p.per && <small>{p.per}</small>}</div>
             <div class="mk-year">{p.year}</div>
             <ul>{p.items.map((i) => <li>{i}</li>)}</ul>
-            {p.href ? <a class="mk-btn" href={p.href}>{p.cta}</a> : <span class="mk-btn ghost" aria-disabled="true">{p.cta}</span>}
+            {p.href ? <a class={`mk-btn${p.hot ? ' is-main' : ' ghost'}`} href={p.href}>{p.cta}</a> : <span class="mk-btn ghost" aria-disabled="true">{p.cta}</span>}
           </div>
         ))}
       </div>

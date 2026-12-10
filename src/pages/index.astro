@@ -4,6 +4,8 @@ import Site from '../layouts/Site.astro';
 import { getCollection } from 'astro:content';
 import { parts, BASE, AUTHOR, BRAND, TAGLINE, totalCases, caseUrl, caseLabel } from '../lib/structure';
 import { isFreeFiche } from '../lib/access.js';
+import { icon, partBadge, famBadge, ficheFamily } from '../lib/icons.js';
+import { germText } from '../lib/germs.js';
 import access from '../lib/access.json';
 
 const fiches = await getCollection('fiches');
@@ -13,7 +15,7 @@ const strip = (s: string) => s.replace(/<[^>]+>/g, '');
 
 // un cas gratuit par chapitre (les 6 premiers chapitres)
 const freeCases = parts.flatMap((p) => p.chapters.map((c) => ({
-  url: caseUrl(`cases/${p.slug}/${c.slug}/${c.cases[0]}.md`), label: caseLabel(c.cases[0]), chapter: c.title, icon: p.icon,
+  url: caseUrl(`cases/${p.slug}/${c.slug}/${c.cases[0]}.md`), label: caseLabel(c.cases[0]), chapter: c.title, part: p.slug,
 }))).slice(0, 6);
 const freeFiches = fiches.filter((f) => isFreeFiche(f.id)).slice(0, 6);
 const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
@@ -22,17 +24,17 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
   <section class="mk-hero hero2">
     <div class="mk-wrap h2-grid">
       <div>
-        <span class="mk-eyebrow">🔬 {TAGLINE}</span>
+        <span class="mk-eyebrow"><Fragment set:html={icon('microscope')} />{TAGLINE}</span>
         <h1>Révisez la microbiologie clinique <em>par les cas</em>.</h1>
         <p class="lead">{totalCases} cas cliniques corrigés et {fiches.length} fiches de cours pour préparer le DEMS de microbiologie, par {AUTHOR}.</p>
         <div class="sb sb-hero" data-search-box>
-          <span class="sb-glass" aria-hidden="true">🔍</span>
+          <span class="sb-glass" aria-hidden="true" set:html={icon('search')} />
           <input type="search" placeholder="Essayez : BLSE, Listeria, méningite, vancomycine…" aria-label="Rechercher" autocomplete="off" spellcheck="false" />
           <kbd class="sb-kbd">/</kbd>
           <div class="sb-list" role="listbox" aria-label="Suggestions"></div>
         </div>
         <div class="mk-btns">
-          <a class="mk-btn" href={freeCases[0].url}>Essayer un cas gratuit</a>
+          <a class="mk-btn is-main" href={freeCases[0].url}>Essayer un cas gratuit</a>
           <a class="mk-btn ghost" href={`${BASE}/tarifs/`}>Voir les offres</a>
         </div>
         <div id="home-resume" class="home-resume" hidden></div>
@@ -40,14 +42,14 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
 
       <div class="h2-mock" aria-hidden="true">
         <div class="mock-card">
-          <div class="mock-top"><span class="mock-chip">🧪 Résistance aux antibiotiques</span><span class="mock-n">Cas 1.1</span></div>
+          <div class="mock-top"><span class="mock-chip"><Fragment set:html={icon('shield-alert')} />Résistance aux antibiotiques</span><span class="mock-n">Cas 1.1</span></div>
           <div class="mock-h">Sepsis sur cathéter en réanimation</div>
           <div class="mock-line w90"></div><div class="mock-line w75"></div><div class="mock-line w82"></div>
-          <div class="mock-q">❓ Quel phénotype de résistance suspectez-vous ?</div>
-          <div class="mock-btn">📖 Afficher le corrigé</div>
-          <div class="mock-eval"><span>✅ Trouvé</span><span>🤔 Partiel</span><span>❌ Raté</span></div>
+          <div class="mock-q"><Fragment set:html={icon('help')} />Quel phénotype de résistance suspectez-vous ?</div>
+          <div class="mock-btn"><Fragment set:html={icon('cases')} />Afficher le corrigé</div>
+          <div class="mock-eval"><span class="m-ok"><Fragment set:html={icon('check-circle')} />Trouvé</span><span class="m-mid"><Fragment set:html={icon('partial')} />Partiel</span><span class="m-ko"><Fragment set:html={icon('x-circle')} />Raté</span></div>
         </div>
-        <div class="mock-float mf-streak"><span>🔥</span><div><b>12 jours</b><small>de série</small></div></div>
+        <div class="mock-float mf-streak"><span set:html={icon('flame')} /><div><b>12 jours</b><small>de série</small></div></div>
         <div class="mock-float mf-goal"><div class="ring" style="--p:66"><span>2/3</span></div><div><b>Objectif</b><small>du jour</small></div></div>
       </div>
     </div>
@@ -83,7 +85,7 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
       <div class="free-grid">
         {freeCases.map((c) => (
           <a class="free-case" href={c.url}>
-            <span class="fc-ic">{c.icon}</span>
+            <span class="fc-ic" set:html={partBadge(c.part)} />
             <span class="fc-txt"><b>{c.label}</b><small>{c.chapter}</small></span>
             <span class="ct-free">Gratuit</span>
           </a>
@@ -95,8 +97,8 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
           <div class="free-grid">
             {freeFiches.map((f) => (
               <a class="free-case" href={`${BASE}/fiches/${f.id}/`}>
-                <span class="fc-ic">🗂️</span>
-                <span class="fc-txt"><b>{strip(f.data.title)}</b><small>{f.data.part}</small></span>
+                <span class="fc-ic" set:html={famBadge(ficheFamily(f.data.part, f.data.subtitle, strip(f.data.title)))} />
+                <span class="fc-txt"><b set:html={germText(strip(f.data.title))} /><small>{f.data.part}</small></span>
                 <span class="ct-free">Gratuit</span>
               </a>
             ))}
@@ -113,7 +115,7 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
       <div class="mk-grid">
         {parts.map((p) => (
           <a class="mk-card part-tile" href={`${BASE}/cases/#${p.slug}`}>
-            <span class="ic">{p.icon}</span><h3>{p.title}</h3>
+            <Fragment set:html={partBadge(p.slug, 'lg')} /><h3>{p.title}</h3>
             <p>{p.count} cas · {p.chapters.length} chapitre{p.chapters.length > 1 ? 's' : ''}</p>
           </a>
         ))}
@@ -147,8 +149,8 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
         <p class="mk-sub">À partir de 800 DA par mois. Paiement par BaridiMob ou CCP, activation sous 24 h.</p>
       </div>
       <div class="mk-btns">
-        <a class="mk-btn" href={`${BASE}/tarifs/`}>Voir les offres</a>
-        <a class="mk-btn ghost" href={`${BASE}/connexion/`}>Créer un compte</a>
+        <a class="mk-btn ghost" href={`${BASE}/tarifs/`}>Voir les offres</a>
+        <a class="mk-btn ghost" href={`${BASE}/connexion/?mode=signup`}>Créer un compte</a>
       </div>
     </div>
   </section>
@@ -166,7 +168,7 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
         a.href = x.last.u;
         var b = document.createElement('b'); b.textContent = 'Reprendre : ' + (x.last.l || 'votre dernier cas');
         var s = document.createElement('small'); s.textContent = done + ' cas terminé' + (done > 1 ? 's' : '') + ' · ouvrir le tableau de bord';
-        a.appendChild(document.createTextNode('▶ '));
+        a.insertAdjacentHTML('beforeend', '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg> ');
         a.appendChild(b);
         box.appendChild(a);
         var d = document.createElement('a'); d.className = 'hr-dash'; d.href = document.documentElement.getAttribute('data-base').replace(/\/$/, '') + '/progres/'; d.appendChild(s);

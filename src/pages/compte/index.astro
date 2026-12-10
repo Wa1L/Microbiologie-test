@@ -1,5 +1,6 @@
 ---
 import Site from '../../layouts/Site.astro';
+import { icon } from '../../lib/icons.js';
 ---
 <Site title="Mon compte">
   <section class="mk-section">
@@ -7,14 +8,14 @@ import Site from '../../layouts/Site.astro';
       <h1 class="mk-h2">Mon compte</h1>
       <p class="mk-sub" id="acc-hello">Chargement…</p>
       <div class="mk-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-        <div class="mk-card"><span class="ic">💳</span><h3>Abonnement</h3><p id="acc-plan">…</p></div>
-        <div class="mk-card"><span class="ic">✅</span><h3>Progression</h3><p id="acc-prog">…</p></div>
-        <div class="mk-card"><span class="ic">🧾</span><h3>Paiements</h3><p id="acc-pay">…</p></div>
+        <div class="mk-card"><span class="card-ic" set:html={icon('card')} /><h3>Abonnement</h3><p id="acc-plan">…</p></div>
+        <div class="mk-card"><span class="card-ic" set:html={icon('chart')} /><h3>Progression</h3><p id="acc-prog">…</p></div>
+        <div class="mk-card"><span class="card-ic" set:html={icon('receipt')} /><h3>Paiements</h3><p id="acc-pay">…</p></div>
       </div>
       <div class="mk-btns" style="margin-top:28px">
-        <a class="mk-btn" id="acc-continue" href="#">Continuer à étudier</a>
+        <a class="mk-btn is-main" id="acc-continue" href="#">Continuer à étudier</a>
         <a class="mk-btn ghost" id="acc-sub" href="#">S'abonner / renouveler</a>
-        <a class="mk-btn ghost" id="acc-dev" href="#">📱 Mes appareils</a>
+        <a class="mk-btn ghost" id="acc-dev" href="#"><Fragment set:html={icon('phone')} />Mes appareils</a>
         <button class="mk-btn ghost" id="acc-logout" type="button" style="cursor:pointer;font:inherit;font-weight:700">Se déconnecter</button>
       </div>
     </div>
@@ -56,7 +57,7 @@ import Site from '../../layouts/Site.astro';
     $('acc-logout').addEventListener('click', async () => {
       await sb.auth.signOut();
       setAccessCookie(null);
-      ['ccm_sync_ts', 'ccm_sync_dirty', 'ccm_sync_user'].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      ['ccm_sync_ts', 'ccm_sync_dirty', 'ccm_sync_user', 'mc_admin', 'mc_plans'].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
       location.href = BASE + 'connexion/';
     });
   </script>
