@@ -16,8 +16,8 @@ import { icon } from '../../lib/icons.js';
 ---
 <Base title={`Fiche ${plainTitle}`} active="fiches" page="fiche" width="full">
   <nav class="crumbs">
-    <a href={`${BASE}/`}>Accueil</a><span class="sep">›</span>
-    <a href={`${BASE}/fiches/`}>Fiches</a><span class="sep">›</span>
+    <a href={`${BASE}/`}>Accueil</a><span class="sep" aria-hidden="true">›</span>
+    <a href={`${BASE}/fiches/`}>Fiches</a><span class="sep" aria-hidden="true">›</span>
     <span set:html={fiche.data.title} />
   </nav>
 

@@ -138,7 +138,7 @@ import { italicizeGerms } from '../lib/germs.js';
           if (it.k === 'c' && it.t) body.appendChild(el('span', 'sb-teaser', it.t));
           italicizeGerms(body);
           a.appendChild(body);
-          if (locked(it)) { var lk = el('span', 'sb-lock'); lk.title = 'Réservé aux abonnés'; lk.innerHTML = icon('lock'); a.appendChild(lk); a.classList.add('is-locked'); }
+          if (locked(it)) { var lk = el('span', 'sb-lock'); lk.title = 'Réservé aux abonnés'; lk.innerHTML = icon('lock') + '<span class="sr-only">, réservé aux abonnés</span>'; a.appendChild(lk); a.classList.add('is-locked'); }
           else if (it.fr && (it.k === 'c' || it.k === 'f')) a.appendChild(el('span', 'sb-free', 'Gratuit'));
           list.appendChild(a);
           links.push(a);

@@ -82,7 +82,7 @@ const groupFam = (g: string) => ficheFamily(g);
                   <span class="fr-ic" set:html={famBadge(ficheFamily(g, f.data.subtitle, strip(f.data.title)))} />
                   <span class="fr-txt"><b set:html={germHtml(f.data.title)} /><small>{kind(f.data.subtitle)}</small></span>
                   <span class="fr-read" title="Fiche lue" set:html={icon('check-circle')} />
-                  {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés" set:html={icon('lock')} />}
+                  {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés"><Fragment set:html={icon('lock')} /><span class="sr-only">, réservé aux abonnés</span></span>}
                 </a>
               ))}
             </div>

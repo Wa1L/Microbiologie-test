@@ -82,8 +82,8 @@ if (post) {
   {isChapter ? (
     <>
       <nav class="crumbs">
-        <a href={`${BASE}/`}>Accueil</a><span class="sep">›</span>
-        <a href={`${BASE}/cases/`}>Cas cliniques</a><span class="sep">›</span>
+        <a href={`${BASE}/`}>Accueil</a><span class="sep" aria-hidden="true">›</span>
+        <a href={`${BASE}/cases/`}>Cas cliniques</a><span class="sep" aria-hidden="true">›</span>
         <span>{part.roman} · {part.title}</span>
       </nav>
       <header class="case-head">
@@ -104,11 +104,11 @@ if (post) {
   ) : (
     <div class="case-wrap">
       <nav class="crumbs">
-        <a href={`${BASE}/`}>Accueil</a><span class="sep">›</span>
-        <a href={`${BASE}/cases/`}>Cas cliniques</a><span class="sep">›</span>
+        <a href={`${BASE}/`}>Accueil</a><span class="sep" aria-hidden="true">›</span>
+        <a href={`${BASE}/cases/`}>Cas cliniques</a><span class="sep" aria-hidden="true">›</span>
         {casePart && <a href={`${BASE}/cases/#${casePart.slug}`}>{casePart.roman} · {casePart.title}</a>}
-        {caseChapter && <span class="sep">›</span>}{caseChapter && <a href={`${BASE}/cases/${partSlug}/${chapSlug}/`}>{caseChapter.title}</a>}
-        <span class="sep">›</span><span>{label}</span>
+        {caseChapter && <span class="sep" aria-hidden="true">›</span>}{caseChapter && <a href={`${BASE}/cases/${partSlug}/${chapSlug}/`}>{caseChapter.title}</a>}
+        <span class="sep" aria-hidden="true">›</span><span>{label}</span>
       </nav>
 
       <header class="case-head">

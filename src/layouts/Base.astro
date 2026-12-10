@@ -38,9 +38,10 @@ const CF_BEACON = import.meta.env.PUBLIC_CF_BEACON_TOKEN;
     <slot name="head" />
   </head>
   <body data-page={page} data-total-cases={totalCases} class="protect app">
+    <a class="skip-link" href="#main">Aller au contenu</a>
     <TopBar active={active} />
     <SideNav active={active} />
-    <main class={`page-main ${width === 'narrow' ? 'page-narrow' : width === 'wide' ? 'page-wide' : ''}`}>
+    <main id="main" tabindex="-1" class={`page-main ${width === 'narrow' ? 'page-narrow' : width === 'wide' ? 'page-wide' : ''}`}>
       <slot />
     </main>
     <Footer />

@@ -18,13 +18,13 @@ const DIFF = ['', 'Court', 'Moyen', 'Long'];
   <span class="ct-title" set:html={germText(meta?.teaser || caseLabel(stem))} />
   <span class="ct-side">
     <span class="ct-status"></span>
-    {free ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés" set:html={icon('lock')} />}
+    {free ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés"><Fragment set:html={icon('lock')} /><span class="sr-only">, réservé aux abonnés</span></span>}
   </span>
   <span class="ct-meta">
     {meta?.germ && <span class="ct-germ" set:html={germText(meta.germ)} />}
     {meta && <span class="ct-type">{meta.type}</span>}
     {meta && (
-      <span class="ct-diff" data-d={meta.diff} title={`Difficulté estimée : ${DIFF[meta.diff].toLowerCase()} (nombre de questions et longueur du corrigé)`} aria-label={`Difficulté ${meta.diff} sur 3`}><i></i><i></i><i></i></span>
+      <span class="ct-diff" data-d={meta.diff} title={`Difficulté estimée : ${DIFF[meta.diff].toLowerCase()} (nombre de questions et longueur du corrigé)`}><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="sr-only">, difficulté {DIFF[meta.diff].toLowerCase()} ({meta.diff} sur 3)</span></span>
     )}
   </span>
 </a>

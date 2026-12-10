@@ -64,7 +64,7 @@ import { totalCases } from '../lib/structure';
           const sub = document.createElement('small'); sub.textContent = it.c || ''; t.append(sub);
           italicizeGerms(t);
           a.append(ic, t);
-          if (k === 'f' && !it.fr && !subF) { const l = document.createElement('span'); l.className = 'sb-lock'; l.title = 'Réservé aux abonnés'; l.innerHTML = icon('lock'); a.append(l); }
+          if (k === 'f' && !it.fr && !subF) { const l = document.createElement('span'); l.className = 'sb-lock'; l.title = 'Réservé aux abonnés'; l.innerHTML = icon('lock') + '<span class="sr-only">, réservé aux abonnés</span>'; a.append(l); }
           list.append(a);
         }
         box.append(list);

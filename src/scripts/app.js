@@ -461,7 +461,7 @@ import { germText } from '../lib/germs.js';
     document.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((document.activeElement || {}).tagName || '')) return;
       var k = e.key.toLowerCase();
-      if (k === 'c') { details.open = !details.open; if (details.open) details.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (k === 'c') { details.open = !details.open; if (details.open) details.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
       else if (k === 'arrowright' || k === 'n') { var n = document.querySelector('.case-pager a.next'); if (n) location.href = n.href; }
       else if (k === 'arrowleft' || k === 'p') { var p = document.querySelector('.case-pager a:not(.next)'); if (p) location.href = p.href; }
       else if (k === 'd') { flipDone(key); }
@@ -679,7 +679,7 @@ import { germText } from '../lib/germs.js';
       var key = a.getAttribute('data-case') || '';
       var done = keyMatches(read(LS.progress), key), fav = keyMatches(read(LS.fav), key);
       var st = a.querySelector('.ct-status');
-      if (st) st.innerHTML = (fav ? '<span class="s-fav" title="À revoir">' + icon('bookmark') + '</span>' : '') + (done ? '<span class="s-done" title="Terminé">' + icon('check-circle') + '</span>' : '');
+      if (st) st.innerHTML = (fav ? '<span class="s-fav" title="À revoir">' + icon('bookmark') + '<span class="sr-only">, à revoir</span></span>' : '') + (done ? '<span class="s-done" title="Terminé">' + icon('check-circle') + '<span class="sr-only">, terminé</span></span>' : '');
       a.classList.toggle('tile-done', done);
     });
     document.querySelectorAll('.nav-link[href]').forEach(function (a) { /* réservé futur */ });
@@ -1033,7 +1033,7 @@ import { germText } from '../lib/germs.js';
           return '<a class="result-item" href="' + url + '">' +
             '<div class="ri-head">' + partBadge(c.p, 'sm') + ' ' + esc(c.l) +
             '<span class="chip plain" style="margin-left:auto">' + (sec ? esc(sec.title) : '') + '</span>' +
-            (limited && !document.documentElement.classList.contains('sub-cases') ? (c.fr ? '<span class="sb-free">Gratuit</span>' : '<span class="sb-lock" style="margin-left:8px" title="Réservé aux abonnés">' + icon('lock') + '</span>') : '') + '</div>' +
+            (limited && !document.documentElement.classList.contains('sub-cases') ? (c.fr ? '<span class="sb-free">Gratuit</span>' : '<span class="sb-lock" style="margin-left:8px" title="Réservé aux abonnés">' + icon('lock') + '<span class="sr-only">, réservé aux abonnés</span></span>') : '') + '</div>' +
             '<div class="ri-snip">' + snippet(c) + '</div>' +
             '<div class="ri-tags">' + highlightTags(c) + '</div></a>';
         }).join('') || emptyState('search', 'Aucun cas ne correspond — essayez un autre mot-clé (la recherche ignore les accents).', '', '');

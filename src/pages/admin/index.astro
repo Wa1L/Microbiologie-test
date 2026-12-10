@@ -13,8 +13,8 @@ const migration = sql04 + '\n\n' + sql05;
         <p id="adm-sub">Vérification de l'accès…</p>
       </div>
       <div class="adm-head-acts" id="adm-head-acts" hidden>
-        <button type="button" class="ab ghost" id="adm-notif" title="Recevoir une alerte du navigateur quand un reçu arrive (page ouverte)">🔔 Alertes</button>
-        <button type="button" class="ab ghost" id="adm-refresh">↻ Actualiser</button>
+        <button type="button" class="ab ghost" id="adm-notif" title="Recevoir une alerte du navigateur quand un reçu arrive (page ouverte)"><span aria-hidden="true">🔔</span> <span>Alertes</span></button>
+        <button type="button" class="ab ghost" id="adm-refresh"><span aria-hidden="true">↻</span> Actualiser</button>
       </div>
     </header>
 
@@ -366,7 +366,7 @@ const migration = sql04 + '\n\n' + sql05;
       if (hot && n) s.textContent = String(n);
     }
     const notifOn = () => 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mc_adm_notif') === '1';
-    function paintNotif() { $('adm-notif').classList.toggle('on', notifOn()); $('adm-notif').textContent = notifOn() ? '🔔 Alertes activées' : '🔔 Alertes'; }
+    function paintNotif() { $('adm-notif').classList.toggle('on', notifOn()); $('adm-notif').lastElementChild!.textContent = notifOn() ? 'Alertes activées' : 'Alertes'; $('adm-notif').setAttribute('aria-pressed', String(notifOn())); }
     $('adm-notif').addEventListener('click', async () => {
       if (!('Notification' in window)) { toast('Ce navigateur ne gère pas les notifications.', true); return; }
       if (notifOn()) { localStorage.setItem('mc_adm_notif', '0'); paintNotif(); return; }
@@ -418,7 +418,7 @@ const migration = sql04 + '\n\n' + sql05;
       const planS = sel([['', 'Toutes les formules'], ...Object.entries(PLANS)] as any, P.f.plan);
       const dateS = sel([['', 'Toutes les dates'], ['today', 'Aujourd\'hui'], ['7', '7 derniers jours'], ['30', '30 derniers jours'], ['month', 'Ce mois-ci'], ['prev', 'Mois dernier']], P.f.date);
       const stS = pending
-        ? sel([['', 'Tous les statuts'], ['receipt', 'Reçu envoyé'], ['noreceipt', 'Reçu manquant'], ['flag', 'Reçu à risque ⚠']], P.f.status)
+        ? sel([['', 'Tous les statuts'], ['receipt', 'Reçu envoyé'], ['noreceipt', 'Reçu manquant'], ['flag', 'Reçu à risque']], P.f.status)
         : sel([['', 'Validés et refusés'], ['approved', 'Validés'], ['rejected', 'Refusés']], P.f.status);
       const upd = () => { P.f = { q: search.value.trim(), plan: planS.value, date: dateS.value, status: stS.value }; paintRows(); };
       search.addEventListener('input', debounce(upd, 150));
@@ -473,7 +473,7 @@ const migration = sql04 + '\n\n' + sql05;
       cntEl.textContent = `${rows.length} demande${rows.length > 1 ? 's' : ''}` + (rows.length !== P.rows.length ? ` sur ${P.rows.length}` : '');
       tbody.textContent = '';
       if (!rows.length) {
-        tbody.append(el('tr', {}, el('td', { colspan: 8, class: 'empty' }, P.rows.length ? 'Aucune demande ne correspond à ces filtres.' : (tab === 'pending' ? 'Aucune demande en attente. 🎉' : 'Aucune demande traitée pour l\'instant.'))));
+        tbody.append(el('tr', {}, el('td', { colspan: 8, class: 'empty' }, P.rows.length ? 'Aucune demande ne correspond à ces filtres.' : (tab === 'pending' ? 'Aucune demande en attente.' : 'Aucune demande traitée pour l\'instant.'))));
         return;
       }
       for (const r of rows) {
@@ -481,13 +481,13 @@ const migration = sql04 + '\n\n' + sql05;
         const rc = r.receipt_path
           ? el('button', { type: 'button', class: 'ab ghost sm rc-btn', onclick: (e: Event) => { e.stopPropagation(); select(r.id); } },
               /\.pdf$/i.test(r.receipt_path) ? 'PDF' : 'Image',
-              w ? el('span', { class: 'pill warn', title: ready.get(r.id)!.flags.filter((x) => x.lvl === 'warn').map((x) => x.t).join('\n') }, '⚠ ' + w) : null,
-              an ? el('span', { class: 'muted' }, '…') : null)
+              w ? el('span', { class: 'pill warn', title: ready.get(r.id)!.flags.filter((x) => x.lvl === 'warn').map((x) => x.t).join('\n') }, el('span', { 'aria-hidden': 'true' }, '⚠ ' + w), el('span', { class: 'sr-only' }, `, ${w} point${w > 1 ? 's' : ''} à vérifier`)) : null,
+              an ? el('span', { class: 'muted' }, el('span', { 'aria-hidden': 'true' }, '…'), el('span', { class: 'sr-only' }, ', analyse en cours')) : null)
           : el('span', { class: 'pill' }, 'Manquant');
         let last: any;
         if (r.status === 'pending') {
           last = el('div', { class: 'acts' },
-            el('button', { type: 'button', class: 'ab ok sm', disabled: !r.receipt_path, title: r.receipt_path ? '' : 'Aucun reçu envoyé', onclick: (e: Event) => { e.stopPropagation(); approve(r); } }, '✓ Valider'),
+            el('button', { type: 'button', class: 'ab ok sm', disabled: !r.receipt_path, title: r.receipt_path ? '' : 'Aucun reçu envoyé', onclick: (e: Event) => { e.stopPropagation(); approve(r); } }, el('span', { 'aria-hidden': 'true' }, '✓ '), 'Valider'),
             el('button', { type: 'button', class: 'ab no sm', onclick: (e: Event) => { e.stopPropagation(); reject(r); } }, 'Refuser'));
         } else {
           last = el('div', {}, el('span', { class: 'pill ' + (r.status === 'approved' ? 'ok' : 'bad') }, r.status === 'approved' ? 'Validé' : 'Refusé'),
@@ -546,13 +546,13 @@ const migration = sql04 + '\n\n' + sql05;
             el('div', {}, el('small', {}, 'Référence'), el('span', { class: 'bigref' }, r.reference, el('button', { type: 'button', onclick: () => copy(r.reference) }, 'Copier'))),
             el('div', {}, el('small', {}, 'Formule'), el('span', {}, plan(r.plan) + ' · ' + (PERIODS[r.period] || r.period))),
             el('div', {}, el('small', {}, 'Demandé le'), el('span', {}, fd(r.created_at) + ' ' + ft(r.created_at)))),
-          info?.flags.length ? el('ul', { class: 'flags' }, info.flags.map((f) => el('li', { class: f.lvl }, el('span', {}, f.lvl === 'warn' ? '⚠' : f.lvl === 'ok' ? '✓' : 'ℹ'), el('span', {}, f.t)))) : null,
+          info?.flags.length ? el('ul', { class: 'flags' }, info.flags.map((f) => el('li', { class: f.lvl }, el('span', { 'aria-hidden': 'true' }, f.lvl === 'warn' ? '⚠' : f.lvl === 'ok' ? '✓' : 'ℹ'), el('span', {}, (f.lvl === 'warn' ? 'Attention : ' : '') + f.t)))) : null,
           r.status === 'pending' && r.receipt_path ? el('div', { class: 'checks' }, box(0, `Le reçu montre bien ${da(r.amount_da)}`), box(1, `Le reçu montre la référence ${r.reference}`)) : null,
-          r.status !== 'pending' ? el('p', { class: 'note' }, (r.status === 'approved' ? '✓ Validé' : '✕ Refusé') + ' le ' + fd(r.reviewed_at) + ' ' + ft(r.reviewed_at) + (r.admin_note ? ' — Motif : ' + r.admin_note : '')) : null,
+          r.status !== 'pending' ? el('p', { class: 'note' }, (r.status === 'approved' ? 'Validé' : 'Refusé') + ' le ' + fd(r.reviewed_at) + ' ' + ft(r.reviewed_at) + (r.admin_note ? ' — Motif : ' + r.admin_note : '')) : null,
           viewer),
         r.status === 'pending' ? el('div', { class: 'pf' },
           el('button', { type: 'button', class: 'ab no', onclick: () => reject(r) }, 'Refuser'),
-          el('button', { type: 'button', class: 'ab ok', disabled: !r.receipt_path, onclick: () => approve(r) }, '✓ Valider')) : null);
+          el('button', { type: 'button', class: 'ab ok', disabled: !r.receipt_path, onclick: () => approve(r) }, el('span', { 'aria-hidden': 'true' }, '✓ '), 'Valider')) : null);
       panelBox.append(el('div', { class: 'adm-scrim', onclick: () => select(null) }), panel);
     }
 
@@ -570,13 +570,13 @@ const migration = sql04 + '\n\n' + sql05;
       const ck = P.checks[r.id] || [false, false];
       const ok = await ask({
         title: 'Valider ce paiement ?', summary: summary(r), tone: 'ok', ok: `Valider ${da(r.amount_da)}`,
-        text: (w.length ? `⚠ ${w.length} point${w.length > 1 ? 's' : ''} à vérifier sur ce reçu : ${w.map((f) => f.t).join(' · ')}. ` : '') +
+        text: (w.length ? `Attention : ${w.length} point${w.length > 1 ? 's' : ''} à vérifier sur ce reçu : ${w.map((f) => f.t).join(' · ')}. ` : '') +
           'La validation active l\'accès immédiatement (ou prolonge l\'abonnement en cours) et envoie un e-mail de confirmation à l\'étudiant.',
         checks: [{ label: `J'ai vu le montant de ${da(r.amount_da)} sur le reçu`, checked: ck[0] }, { label: `J'ai vu la référence ${r.reference} sur le reçu`, checked: ck[1] }],
         run: async () => { const { error } = await sb.rpc('approve_payment', { req: r.id }); return error ? error.message : null; },
       });
       if (!ok) return;
-      toast(`✓ ${r.reference} validé : ${plan(r.plan)} activé pour ${mailOf(r) || 'l\'étudiant'}.`);
+      toast(`${r.reference} validé : ${plan(r.plan)} activé pour ${mailOf(r) || 'l\'étudiant'}.`);
       afterDecision(r);
     }
     async function reject(r: Row) {
@@ -726,7 +726,7 @@ const migration = sql04 + '\n\n' + sql05;
         el('div', { class: 'kpi' }, el('small', {}, 'Abonnés actifs'), el('b', {}, s.subscribers), el('span', {}, plans || 'aucun pour l\'instant')),
         el('div', { class: 'kpi' }, el('small', {}, 'Inscriptions · 30 j'), el('b', {}, '+' + s.signups_30d), el('span', {}, `dont +${s.signups_7d} cette semaine · ${s.users} au total`)),
         el('div', { class: 'kpi' }, el('small', {}, 'Gratuit → payant'), el('b', {}, pct(conv)), el('span', {}, `${s.paid_ever} payants sur ${s.users} comptes · ${pct(conv30)} des inscrits du mois`)),
-        el('button', { type: 'button', class: 'kpi' + (exp.length ? ' alert' : ''), onclick: () => document.getElementById('exp')?.scrollIntoView({ behavior: 'smooth' }) },
+        el('button', { type: 'button', class: 'kpi' + (exp.length ? ' alert' : ''), onclick: () => document.getElementById('exp')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) },
           el('small', {}, 'Fin sous 14 jours'), el('b', {}, exp.length), el('span', {}, exp.length ? 'à relancer ↓' : 'rien à relancer')),
         el('button', { type: 'button', class: 'kpi' + (s.pending_with_receipt ? ' alert' : ''), onclick: goTab('pending') },
           el('small', {}, 'Reçus à vérifier'), el('b', {}, s.pending_with_receipt), el('span', {}, `${s.pending} demande${s.pending > 1 ? 's' : ''} en attente au total →`)),

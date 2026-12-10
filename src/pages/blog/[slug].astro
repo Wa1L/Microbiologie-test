@@ -46,7 +46,7 @@ const relFiches = post.data.fiches.map((id) => allFiches.find((f) => f.id === id
             <a class="related-item" href={c.url}>
               <Fragment set:html={partBadge(c.part)} />
               <span><small>Cas clinique{c.free ? ' · gratuit' : ''}</small><b>{c.label}</b> <small>{c.chap}</small></span>
-              <Fragment set:html={icon(c.free ? 'arrow' : 'lock')} />
+              <Fragment set:html={icon(c.free ? 'arrow' : 'lock')} />{!c.free && <span class="sr-only">, réservé aux abonnés</span>}
             </a>
           ))}
           {relFiches.map((f: any) => (
