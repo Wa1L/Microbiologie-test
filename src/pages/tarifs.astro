@@ -17,6 +17,7 @@ const faq = [
 <Site title="Tarifs" active="tarifs" description="Abonnements mensuels et annuels aux fiches de cours et aux cas cliniques de microbiologie.">
   <section class="mk-section">
     <div class="mk-wrap">
+      <p id="locked-note" class="mk-note" hidden style="margin:0 0 24px">🔒 Ce contenu fait partie de l'abonnement. Choisissez la formule qui vous convient ci-dessous.</p>
       <h1 class="mk-h2">Tarifs simples, sans surprise</h1>
       <p class="mk-sub">Mensuel ou annuel. L'annuel revient à environ 1 000 DA par mois. Les ouvertures d'abonnement arrivent bientôt : les prix affichés sont indicatifs.</p>
       <div class="mk-price">
@@ -55,4 +56,7 @@ const faq = [
       </div>
     </div>
   </section>
+  <script is:inline>
+    if (new URLSearchParams(location.search).get('next')) document.getElementById('locked-note').hidden = false;
+  </script>
 </Site>

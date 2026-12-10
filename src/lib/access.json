@@ -1,0 +1,10 @@
+{
+  "_comment": "Contenu gratuit. Tout le reste exige un abonnement. Modifiez ces listes puis git push.",
+  "freeCasesPerChapter": 1,
+  "freeFiches": ["neisseria", "staphylococcus-aureus", "hepatite-b", "herpesviridae", "infections-urinaires", "atb-pk-pd"],
+  "plans": {
+    "cases": ["cas", "pack", "pass_dems"],
+    "fiches": ["fiches", "pack", "pass_dems"],
+    "search": ["fiches", "cas", "pack", "pass_dems"]
+  }
+}

@@ -39,13 +39,19 @@ import Site from '../../layouts/Site.astro';
   </style>
 
   <script>
-    import { sb, BASE } from '../../scripts/supabase-client.js';
+    import { sb, BASE, setAccessCookie } from '../../scripts/supabase-client.js';
 
     const form = document.getElementById('auth-form') as HTMLFormElement;
     const msg = document.getElementById('auth-msg')!;
     const submit = document.getElementById('auth-submit') as HTMLButtonElement;
     const tabs = document.querySelectorAll<HTMLButtonElement>('.auth-tabs button');
     let mode: 'login' | 'signup' = 'login';
+    const rawNext = new URLSearchParams(location.search).get('next') || '';
+    // n'accepte qu'un chemin interne (évite les redirections vers un autre site)
+    const next = /^\/(?!\/)[\w\-\/.%]*$/.test(rawNext) ? rawNext : BASE + 'compte/';
+    if (rawNext) {
+      document.getElementById('auth-sub')!.textContent = 'Connectez-vous pour accéder à ce contenu.';
+    }
 
     const say = (t: string, kind: 'err' | 'ok' | '' = '') => { msg.textContent = t; msg.className = 'auth-msg ' + kind; };
     const friendly = (m: string) => {
@@ -65,7 +71,7 @@ import Site from '../../layouts/Site.astro';
     }
     tabs.forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode as 'login' | 'signup')));
 
-    sb.auth.getSession().then((r) => { if (r.data.session) location.replace(BASE + 'compte/'); });
+    sb.auth.getSession().then((r) => { if (r.data.session) { setAccessCookie(r.data.session); location.replace(next); } });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -76,10 +82,11 @@ import Site from '../../layouts/Site.astro';
       if (password.length < 8) return say('Le mot de passe doit contenir au moins 8 caractères.', 'err');
       submit.disabled = true; say('…');
       if (mode === 'login') {
-        const { error } = await sb.auth.signInWithPassword({ email, password });
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
         submit.disabled = false;
         if (error) return say(friendly(error.message), 'err');
-        location.href = BASE + 'compte/';
+        setAccessCookie(data.session);
+        location.href = next;
       } else {
         const { error } = await sb.auth.signUp({
           email, password,

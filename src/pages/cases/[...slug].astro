@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import { getCollection, render } from 'astro:content';
 import { parts, BASE, caseUrl, caseLabel, caseOrder } from '../../lib/structure';
+import { isFreeCase } from '../../lib/access.js';
 
 export async function getStaticPaths() {
   const posts = await getCollection('cases');
@@ -62,6 +63,7 @@ const tileLabel = (rel) => caseLabel(rel.replace(/^.*\//, '').replace(/\.md$/, '
             <a class="case-tile" href={url} data-case={url}>
               <span class="ct-num">{caseLabel(f).replace('Cas ', '')}</span>
               {caseLabel(f)}
+              {isFreeCase(part.slug, chapter.slug, f) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés">🔒</span>}
               <span class="ct-status"></span>
             </a>
           );

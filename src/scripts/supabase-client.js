@@ -11,3 +11,16 @@ export const BASE = (function () {
 })();
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// Cookie lu par le Worker Cloudflare pour vérifier l'abonnement (jeton d'accès Supabase, ~1 h).
+export function setAccessCookie(session) {
+  try {
+    if (session && session.access_token) {
+      const maxAge = Math.max(60, (session.expires_at || 0) - Math.floor(Date.now() / 1000));
+      document.cookie = `mc_at=${encodeURIComponent(session.access_token)}; Path=/; Max-Age=${maxAge}; Secure; SameSite=Lax`;
+    } else {
+      document.cookie = 'mc_at=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+    }
+  } catch (e) {}
+}
+sb.auth.onAuthStateChange((_event, session) => setAccessCookie(session));
