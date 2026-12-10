@@ -1,4 +1,5 @@
 ---
+import { readingMinutes } from '../../lib/reading';
 import Site from '../../layouts/Site.astro';
 import { getCollection, render } from 'astro:content';
 import { BASE, AUTHOR } from '../../lib/structure';
@@ -16,7 +17,7 @@ const date = post.data.date.toLocaleDateString('fr-FR', { day: 'numeric', month:
     <a href={`${BASE}/blog/`} class="mk-more" style="margin:0">← Tous les articles</a>
     <div style="margin-top:18px"><span class="mk-tag">{post.data.category}</span></div>
     <h1>{post.data.title}</h1>
-    <div class="mk-meta" style="margin:0 0 28px">{AUTHOR} · {date} · {post.data.readingTime} min de lecture</div>
+    <div class="mk-meta" style="margin:0 0 28px">{AUTHOR} · {date} · {readingMinutes(post.body)} min de lecture</div>
     <div class="body"><Content /></div>
     <div class="mk-note">
       <b>Envie de vous entraîner ?</b> Les cas cliniques corrigés et les fiches de cours sont à lire dans

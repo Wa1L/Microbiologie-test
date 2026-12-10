@@ -17,7 +17,12 @@ import Site from '../../layouts/Site.astro';
     </div>
   </section>
 
-  <style>
+  <dialog id="rc-dlg" class="rc-dlg">
+    <div class="rc-head"><b id="rc-title">Reçu</b><span><a id="rc-open" target="_blank" rel="noopener">Ouvrir dans un onglet ↗</a><button type="button" id="rc-close" aria-label="Fermer">✕</button></span></div>
+    <div class="rc-body" id="rc-body"></div>
+  </dialog>
+
+  <style is:global>
     .adm-tabs { display: inline-flex; gap: 6px; background: var(--bg-soft); padding: 5px; border-radius: 12px; margin-bottom: 18px; }
     .adm-tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--text-2); cursor: pointer; }
     .adm-tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow-sm); }
@@ -54,6 +59,25 @@ import Site from '../../layouts/Site.astro';
     .grant { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
     .grant button.ok { background: var(--green); color: #fff; border: 0; }
     .muted { color: var(--text-3); font-size: 13px; }
+    .pay-card { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) auto; gap: 6px 22px; align-items: center; }
+    .pay-card .who b { display: block; font-size: 15px; }
+    .pay-card .who span { color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
+    .pay-card .what { color: var(--text-2); font-size: 14px; display: grid; gap: 4px; }
+    .pay-card .what b { color: var(--text); }
+    .pay-card .amt { font-size: 22px; font-weight: 800; letter-spacing: -.02em; text-align: right; white-space: nowrap; }
+    .pay-card .acts, .pay-card .full { grid-column: 1 / -1; }
+    .pay-card .acts { border-top: 1px solid var(--border); padding-top: 10px; }
+    @media (max-width: 720px) { .pay-card { grid-template-columns: 1fr auto; } .pay-card .what { grid-column: 1 / -1; grid-row: 2; } }
+    .rc-dlg { width: min(920px, 94vw); height: min(88vh, 1000px); padding: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+    .rc-dlg[open] { display: flex; flex-direction: column; }
+    .rc-dlg::backdrop { background: rgba(10,15,30,.6); }
+    .rc-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .rc-head span { display: flex; gap: 14px; align-items: center; font-size: 14px; }
+    .rc-head button { border: 0; background: var(--bg-soft); color: var(--text); width: 34px; height: 34px; border-radius: 9px; font-size: 16px; cursor: pointer; }
+    .rc-body { flex: 1; overflow: auto; display: flex; align-items: flex-start; justify-content: center; background: var(--bg-soft); }
+    .rc-body img { max-width: 100%; height: auto; display: block; margin: 12px auto; }
+    .rc-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+    .rc-body p { margin: 40px 20px; color: var(--text-2); }
   </style>
 
   <script>
@@ -71,7 +95,7 @@ import Site from '../../layouts/Site.astro';
       let q = sb.from('payment_requests').select('id, user_id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at, reviewed_at');
       q = tab === 'pending' ? q.eq('status', 'pending').order('created_at', { ascending: true }) : q.neq('status', 'pending').order('reviewed_at', { ascending: false }).limit(50);
       const { data: rows, error } = await q;
-      if (error) { list.textContent = 'Erreur de chargement.'; return; }
+      if (error) { console.error(error); list.textContent = 'Impossible de charger les paiements pour le moment. Réessayez dans un instant.'; return; }
       const ids = [...new Set((rows || []).map((r) => r.user_id))];
       const people: Record<string, any> = {};
       if (ids.length) {
@@ -83,18 +107,21 @@ import Site from '../../layouts/Site.astro';
       for (const r of rows) {
         const p = people[r.user_id] || {};
         const acts = el('div', { class: 'acts' });
-        if (r.receipt_path) acts.append(el('button', { type: 'button', onclick: () => viewReceipt(r.receipt_path) }, '🧾 Voir le reçu'));
+        if (r.receipt_path) acts.append(el('button', { type: 'button', onclick: () => viewReceipt(r.receipt_path, r.reference) }, '🧾 Voir le reçu'));
         if (r.status === 'pending') {
           acts.append(
             el('button', { type: 'button', class: 'ok', disabled: !r.receipt_path, onclick: (e: Event) => approve(r, e.currentTarget as HTMLButtonElement) }, '✓ Valider'),
             el('button', { type: 'button', class: 'no', onclick: () => reject(r) }, 'Refuser'),
           );
         }
-        list.append(el('div', { class: 'adm-row' },
-          el('div', { class: 'top' }, el('span', {}, (p.full_name || '—') + ' · ' + (p.email || r.user_id)), el('span', {}, da(r.amount_da))),
-          el('div', { class: 'meta' }, `${PLAN_LABELS[r.plan] || r.plan} · ${PERIOD_LABELS[r.period] || r.period} · demandé le ${fdate(r.created_at)} · réf. `, el('span', { class: 'ref' }, r.reference)),
-          r.status === 'pending' && !r.receipt_path ? el('div', { class: 'meta warn' }, 'Reçu pas encore envoyé.') : null,
-          r.status !== 'pending' ? el('div', { class: 'meta' }, STATUS_LABELS[r.status] + (r.reviewed_at ? ' le ' + fdate(r.reviewed_at) : '') + (r.admin_note ? ' — ' + r.admin_note : '')) : null,
+        list.append(el('div', { class: 'adm-row pay-card' },
+          el('div', { class: 'who' }, el('b', {}, p.full_name || '—'), el('span', {}, p.email || r.email || r.user_id)),
+          el('div', { class: 'what' },
+            el('div', {}, el('b', {}, `${PLAN_LABELS[r.plan] || r.plan}`), ` · ${PERIOD_LABELS[r.period] || r.period}`),
+            el('div', {}, `Demandé le ${fdate(r.created_at)} · réf. `, el('span', { class: 'ref' }, r.reference))),
+          el('div', { class: 'amt' }, da(r.amount_da)),
+          r.status === 'pending' && !r.receipt_path ? el('div', { class: 'meta warn full' }, 'Reçu pas encore envoyé.') : null,
+          r.status !== 'pending' ? el('div', { class: 'meta full' }, STATUS_LABELS[r.status] + (r.reviewed_at ? ' le ' + fdate(r.reviewed_at) : '') + (r.admin_note ? ' — ' + r.admin_note : '')) : null,
           acts,
         ));
       }
@@ -103,7 +130,7 @@ import Site from '../../layouts/Site.astro';
     async function loadStats() {
       list.textContent = 'Chargement…';
       const { data: st, error } = await sb.rpc('admin_stats');
-      if (error) { list.textContent = 'Statistiques indisponibles : exécutez supabase/04-admin-appareils.sql dans Supabase.'; return; }
+      if (error || !st) { console.error(error); list.textContent = 'Impossible de charger les statistiques pour le moment. Réessayez dans un instant.'; return; }
       const badge = document.getElementById('adm-badge')!;
       badge.textContent = st.pending_with_receipt ? String(st.pending_with_receipt) : '';
       list.textContent = '';
@@ -146,7 +173,7 @@ import Site from '../../layouts/Site.astro';
       const out = el('div', {}, 'Chargement…');
       list.append(out);
       const { data: users, error } = await sb.rpc('admin_find_users', { q });
-      if (error) { out.textContent = 'Indisponible : exécutez supabase/04-admin-appareils.sql dans Supabase.'; return; }
+      if (error) { console.error(error); out.textContent = 'Impossible de charger les comptes pour le moment. Réessayez dans un instant.'; return; }
       out.textContent = '';
       if (!users.length) { out.append(el('p', { class: 'muted' }, 'Aucun compte trouvé.')); return; }
       for (const u of users) out.append(userCard(u));
@@ -195,11 +222,24 @@ import Site from '../../layouts/Site.astro';
       );
     }
 
-    async function viewReceipt(path: string) {
-      const w = window.open('', '_blank');
+    const dlg = document.getElementById('rc-dlg') as HTMLDialogElement;
+    const rcBody = document.getElementById('rc-body')!;
+    document.getElementById('rc-close')!.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => { rcBody.textContent = ''; });
+    async function viewReceipt(path: string, ref = '') {
+      document.getElementById('rc-title')!.textContent = 'Reçu' + (ref ? ' · ' + ref : '');
+      const open = document.getElementById('rc-open') as HTMLAnchorElement;
+      open.hidden = true;
+      rcBody.textContent = '';
+      rcBody.append(el('p', {}, 'Chargement du reçu…'));
+      dlg.showModal();
       const { data, error } = await sb.storage.from('receipts').createSignedUrl(path, 300);
-      if (error || !data) { w && w.close(); alert('Impossible d\'ouvrir le reçu.'); return; }
-      if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
+      rcBody.textContent = '';
+      if (error || !data) { rcBody.append(el('p', {}, 'Impossible d\'ouvrir le reçu. Réessayez dans un instant.')); return; }
+      open.href = data.signedUrl; open.hidden = false;
+      if (/\.pdf$/i.test(path)) rcBody.append(el('iframe', { src: data.signedUrl, title: 'Reçu' }));
+      else rcBody.append(el('img', { src: data.signedUrl, alt: 'Reçu de paiement' }));
     }
     async function approve(r: any, btn: HTMLButtonElement) {
       if (!confirm(`Valider ${r.reference} (${da(r.amount_da)}) ?\nVérifiez que le montant et la référence correspondent au reçu.`)) return;

@@ -168,24 +168,10 @@
     body.appendChild(ev);
     paint();
 
-    // terminé automatiquement quand on a lu le corrigé jusqu'au bout
-    var seenEnd = false, opened = 0;
     details.addEventListener('toggle', function () {
       body.classList.toggle('corrige-reveal', details.open);
       summary.querySelector('.corrige-label').textContent = details.open ? 'Masquer le corrigé' : 'Afficher le corrigé';
-      if (details.open && !opened) opened = Date.now();
     });
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting || !details.open || seenEnd) return;
-          if (Date.now() - opened < 4000) return; // il faut avoir lu un minimum
-          seenEnd = true;
-          if (setDone(key)) toast('✔ Cas terminé automatiquement');
-        });
-      }, { threshold: 0.6 });
-      io.observe(ev);
-    }
 
     // barre de lecture
     var bar = document.createElement('div');
@@ -393,9 +379,9 @@
           '<select class="app-select dc-goal-sel" id="goal-sel" aria-label="Objectif du jour">' + opts + '</select></div>' +
         '</div>' +
         '<div class="dash-card dc-nums">' +
-          '<div><b>' + st.total + '</b><span>cas terminés' + (total ? ' sur ' + total : '') + '</span></div>' +
+          '<div><b>' + st.total + '</b><span>cas terminé' + (st.total > 1 ? 's' : '') + (total ? ' sur ' + total : '') + '</span></div>' +
           '<div><b>' + st.week + '</b><span>cette semaine</span></div>' +
-          '<div><b>' + st.activeDays + '</b><span>jours actifs</span></div>' +
+          '<div><b>' + st.activeDays + '</b><span>' + (st.activeDays > 1 ? 'jours actifs' : 'jour actif') + '</span></div>' +
           '<div><b>' + (total ? Math.round(st.total / total * 100) : 0) + ' %</b><span>du programme</span></div>' +
         '</div>' +
       '</div>' +
@@ -437,7 +423,7 @@
       var bar = card.querySelector('.progress-bar'), txt = card.querySelector('.progress-text');
       var pct = total ? Math.round((done / total) * 100) : 0;
       if (bar) bar.style.width = pct + '%';
-      if (txt) txt.textContent = (done === total && total > 0 ? '🎉 ' : '✅ ') + done + '/' + total + ' cas terminés (' + pct + ' %)';
+      if (txt) txt.textContent = (done === total && total > 0 ? '🎉 ' : '✅ ') + done + '/' + total + ' cas terminé' + (done > 1 ? 's' : '') + ' (' + pct + ' %)';
     });
     // barre latérale globale
     var fill = document.getElementById('sp-fill'), pctEl = document.getElementById('sp-pct');
@@ -457,7 +443,7 @@
   /* ------------------------------------------------------------ 7. radar (SVG pur) */
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function shortLabel(s, max) {
-    s = s.replace(/\s+/g, ' ').trim().replace(/^(Infections?|Cas cliniques?)\s+/i, '');
+    s = s.replace(/\s+/g, ' ').trim().replace(/^Cas cliniques?\s+/i, '').replace(/^Infections?\s+/i, 'Inf. ');
     if (s.length <= max) return s;
     var cut = s.slice(0, max - 1), sp = cut.lastIndexOf(' ');
     if (sp > 4) cut = cut.slice(0, sp);
@@ -579,10 +565,16 @@
           labels.push(sec.title); values.push(pct);
           weak.push({ part: p, sec: sec, total: total, done: done, pinned: pinned, pct: pct });
         });
-        if (labels.length) {
+        if (labels.length >= 3) {
           html += '<div class="stats-grid"><div class="radar-card"><h3>' + p.icon + ' ' + esc(p.title) + '</h3>' +
             '<div class="rc-sub">Taux de complétion par chapitre</div>' +
             radarSVG(300, labels, values) + '</div></div>';
+        } else if (labels.length) {
+          // moins de 3 chapitres : un radar n'a pas de sens, une barre par chapitre suffit
+          html += '<div class="app-panel"><div class="panel-head"><h3>' + p.icon + ' ' + esc(p.title) + '</h3></div>' +
+            labels.map(function (l, i) {
+              return '<div class="pbar-row"><span>' + esc(l) + '</span><span class="pbar"><i style="width:' + values[i] + '%"></i></span><b>' + values[i] + ' %</b></div>';
+            }).join('') + '</div>';
         }
       });
 
@@ -617,7 +609,15 @@
     var app = document.getElementById('search-app');
     if (!app || app.dataset.ready === '1') return;
     app.dataset.ready = '1';
-    loadAsset('search-index.json').then(function (d) { build(d, false); }).catch(function () {
+    var hasPlan = false;
+    try {
+      var mp = JSON.parse(localStorage.getItem('mc_plans') || 'null');
+      var logged = !!localStorage.getItem('sb-zgzsfavsphyslorcfbhh-auth-token');
+      // invité : pas d'appel (403) ; connecté : on essaie sauf si l'on sait qu'il n'a aucune formule
+      hasPlan = logged && !(mp && mp.until > Date.now() && !mp.p.length);
+    } catch (e) {}
+    var full = hasPlan ? loadAsset('search-index.json') : Promise.reject(new Error('guest'));
+    full.then(function (d) { build(d, false); }).catch(function () {
       // non abonné : index public (titres, tags, accroche) au lieu du texte intégral
       Promise.all([loadAsset('suggest.json'), loadAsset('cases.json')]).then(function (r) {
         var items = r[0].items;
@@ -642,7 +642,7 @@
       }
       var cases = data.cases.map(function (c) {
         var x = Object.assign({}, c);
-        x._n = normText(x.t);
+        x._n = normText(x.t + ' ' + (x.g || []).join(' '));
         x._l = normText(x.l);
         return x;
       });

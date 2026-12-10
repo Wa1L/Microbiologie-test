@@ -14,18 +14,6 @@
     return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
 
-  // copie / couper / glisser depuis le contenu
-  ['copy', 'cut', 'dragstart'].forEach(function (ev) {
-    document.addEventListener(ev, function (e) {
-      if (editable(e.target)) return;
-      var sel = window.getSelection && window.getSelection();
-      var hit = inProtected(e.target) || (sel && sel.rangeCount && inProtected(sel.getRangeAt(0).commonAncestorContainer));
-      if (hit) {
-        e.preventDefault();
-        if (e.clipboardData) e.clipboardData.setData('text/plain', 'Contenu protégé — MicroClinic');
-      }
-    });
-  });
   document.addEventListener('contextmenu', function (e) {
     if (!editable(e.target) && inProtected(e.target)) e.preventDefault();
   });

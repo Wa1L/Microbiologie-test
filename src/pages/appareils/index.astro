@@ -47,7 +47,7 @@ import Site from '../../layouts/Site.astro';
     async function render(me: string) {
       const { data: rows, error } = await sb.from('user_devices').select('device_id, label, first_seen, last_seen').order('last_seen', { ascending: false });
       list.textContent = '';
-      if (error) { sub.textContent = 'Impossible de charger vos appareils.'; return; }
+      if (error) { console.error(error); sub.textContent = 'Impossible de charger vos appareils pour le moment. Réessayez dans un instant.'; return; }
       const here = (rows || []).some((r) => r.device_id === me);
       sub.textContent = (rows || []).length + ' / 2 appareils utilisés.';
       if (limited && !here) {
@@ -68,7 +68,7 @@ import Site from '../../layouts/Site.astro';
     async function remove(id: string, me: string) {
       if (!confirm('Retirer cet appareil ? Vous ne pourrez plus en retirer un autre pendant 7 jours.')) return;
       const { error } = await sb.rpc('remove_device', { p_device: id });
-      if (error) { alert(error.message); return; }
+      if (error) { alert(/pourrez retirer/i.test(error.message) ? error.message : 'Impossible de retirer cet appareil pour le moment. Réessayez dans un instant.'); return; }
       if (next) { location.replace(next); return; }
       render(me);
     }

@@ -486,7 +486,7 @@ details.corrige .corrige-body { padding: 4px 20px 8px; }
 .case-content table, .tbl-scroll table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 0; }
 .case-content > table { border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--border); }
 .case-content th, .tbl-scroll th {
-  text-align: left; font-weight: 750; font-size: 12px; text-transform: uppercase; letter-spacing: .5px;
+  text-align: left; font-weight: 750; font-size: 13px; letter-spacing: 0;
   background: var(--card-2); color: var(--text-2); padding: 9px 13px; border-bottom: 1.5px solid var(--border);
 }
 .case-content td, .tbl-scroll td { padding: 8px 13px; border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }

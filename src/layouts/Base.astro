@@ -45,6 +45,14 @@ const CF_BEACON = import.meta.env.PUBLIC_CF_BEACON_TOKEN;
         var t = localStorage.getItem('ccm_theme');
         if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
+        try {
+          var mp = JSON.parse(localStorage.getItem('mc_plans') || 'null');
+          if (mp && mp.until > Date.now() && localStorage.getItem('sb-zgzsfavsphyslorcfbhh-auth-token')) {
+            var c = document.documentElement.classList;
+            if (mp.p.some(function (x) { return x === 'cas' || x === 'pack' || x === 'pass_dems'; })) c.add('sub-cases');
+            if (mp.p.some(function (x) { return x === 'fiches' || x === 'pack' || x === 'pass_dems'; })) c.add('sub-fiches');
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

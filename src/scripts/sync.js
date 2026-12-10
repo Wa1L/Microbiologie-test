@@ -15,7 +15,7 @@
     a.textContent = hasSession ? 'Mon compte' : 'Connexion';
     a.setAttribute('href', BASE + (hasSession ? 'compte/' : 'connexion/'));
   });
-  if (!hasSession) return;
+  if (!hasSession) { try { localStorage.removeItem('mc_plans'); } catch (e) {} return; }
 
   // cookie d'appareil (lu par le Worker) — même logique que deviceId() dans supabase-client.js
   try {
@@ -23,6 +23,12 @@
     if (!dev || !/^[0-9a-f-]{36}$/.test(dev)) { dev = crypto.randomUUID(); origSet.call(localStorage, 'mc_device', dev); }
     if (document.cookie.indexOf('mc_dev=' + dev) === -1) document.cookie = 'mc_dev=' + dev + '; Path=/; Max-Age=63072000; Secure; SameSite=Lax';
   } catch (e) {}
+
+  function applyPlans(plans) {
+    var h = document.documentElement.classList;
+    h.toggle('sub-cases', plans.some(function (p) { return p === 'cas' || p === 'pack' || p === 'pass_dems'; }));
+    h.toggle('sub-fiches', plans.some(function (p) { return p === 'fiches' || p === 'pack' || p === 'pass_dems'; }));
+  }
 
   var TS = 'ccm_sync_ts', DIRTY = 'ccm_sync_dirty', USER = 'ccm_sync_user';
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -53,6 +59,16 @@
       var s = r.data && r.data.session;
       if (!s) { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} return; }
       uid = s.user.id;
+      // formules actives → masque les cadenas pour l'abonné (vérification réelle : Worker)
+      sb.from('subscriptions').select('plan, ends_at').eq('user_id', uid).eq('status', 'active').gt('ends_at', new Date().toISOString())
+        .then(function (r) {
+          if (r.error) return;
+          var plans = (r.data || []).map(function (x) { return x.plan; });
+          var until = Date.now() + 6 * 3600e3;
+          (r.data || []).forEach(function (x) { until = Math.min(until, new Date(x.ends_at).getTime()); });
+          set('mc_plans', JSON.stringify({ p: plans, until: until }));
+          applyPlans(plans);
+        });
       return sb.from('user_data').select('*').eq('user_id', uid).maybeSingle().then(function (res) {
         if (res.error) return;
         var remote = res.data, firstOnDevice = get(USER) !== uid;

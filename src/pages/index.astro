@@ -1,4 +1,5 @@
 ---
+import { readingMinutes } from '../lib/reading';
 import Site from '../layouts/Site.astro';
 import { getCollection } from 'astro:content';
 import { parts, BASE, AUTHOR, BRAND, TAGLINE, totalCases, caseUrl, caseLabel } from '../lib/structure';
@@ -132,7 +133,7 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
             <span class="mk-tag">{p.data.category}</span>
             <h3>{p.data.title}</h3>
             <p>{p.data.description}</p>
-            <div class="mk-meta">{fmt(p.data.date)} · {p.data.readingTime} min</div>
+            <div class="mk-meta">{fmt(p.data.date)} · {readingMinutes(p.body)} min de lecture</div>
           </a>
         ))}
       </div>

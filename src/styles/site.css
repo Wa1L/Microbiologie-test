@@ -290,7 +290,7 @@ details.corrige .corrige-body { padding: 6px 24px 20px; }
 .home-resume { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 18px; padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); max-width: 560px; }
 .home-resume a { color: var(--text); text-decoration: none; }
 .home-resume .hr-dash small { color: var(--text-3); font-size: 13px; }
-.h2-mock { position: relative; padding: 24px 10px 40px; }
+.h2-mock { position: relative; padding: 24px 10px 56px; }
 .mock-card { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 22px; box-shadow: var(--shadow-lg); transform: rotate(1.2deg); }
 .mock-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
 .mock-chip { background: var(--grad-soft); color: var(--indigo); padding: 3px 10px; border-radius: 999px; font-weight: 700; }
@@ -305,7 +305,7 @@ details.corrige .corrige-body { padding: 6px 24px 20px; }
 .mock-eval span:first-child { border-color: var(--green); background: rgba(5,150,105,.1); }
 .mock-float { position: absolute; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 10px 14px; box-shadow: var(--shadow-lg); }
 .mock-float b { display: block; font-size: 14px; } .mock-float small { color: var(--text-3); font-size: 11.5px; }
-.mf-streak { left: -18px; bottom: 6px; } .mf-streak > span { font-size: 26px; }
+.mf-streak { left: -22px; bottom: -6px; } .mf-streak > span { font-size: 26px; }
 .mf-goal { right: -14px; top: -36px; }
 .mf-goal .ring { width: 38px; height: 38px; } .mf-goal .ring > span { width: 28px; height: 28px; font-size: 10px; }
 
@@ -403,3 +403,13 @@ details.corrige .corrige-body { padding: 6px 24px 20px; }
   .lchip { flex: none; }
   .lib-tools { position: static; }
 }
+
+/* abonné : pas de cadenas ni de badge « Gratuit » sur ce qu'il possède déjà */
+html.sub-cases .case-tile .ct-lock, html.sub-cases .case-tile .ct-free,
+html.sub-cases .lchip[data-st="free"],
+html.sub-fiches .frow .ct-lock, html.sub-fiches .frow .ct-free,
+html.sub-fiches .lchip[data-flag="free"] { display: none !important; }
+.pbar-row { display: grid; grid-template-columns: minmax(0, 1fr) 2fr 52px; gap: 14px; align-items: center; padding: 6px 0; font-size: 14px; }
+.pbar { height: 9px; border-radius: 99px; background: var(--bg-soft); overflow: hidden; }
+.pbar i { display: block; height: 100%; background: var(--grad); border-radius: 99px; }
+.pbar-row b { text-align: right; font-size: 13px; }
