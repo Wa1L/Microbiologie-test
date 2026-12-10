@@ -58,7 +58,7 @@ const { rip, holder } = access.payment;
 
   <script>
     import { sb, BASE } from '../../scripts/supabase-client.js';
-    import { el, da, fdate, PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS } from '../../scripts/ui.js';
+    import { el, da, fdate, PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS, problem, problemText } from '../../scripts/ui.js';
 
     const select = document.getElementById('pay-plan') as HTMLSelectElement;
     const createBtn = document.getElementById('pay-create') as HTMLButtonElement;
@@ -77,7 +77,7 @@ const { rip, holder } = access.payment;
       /3 demandes/.test(m) ? 'Vous avez déjà 3 demandes en attente. Envoyez un reçu ou annulez une demande.'
       : /mime|type/i.test(m) ? 'Format non accepté : JPG, PNG, WebP ou PDF.'
       : /size|large|exceed/i.test(m) ? 'Fichier trop lourd (5 Mo maximum).'
-      : 'Une erreur est survenue. Réessayez.';
+      : problemText();
 
     async function loadPrices() {
       const { data, error } = await sb.from('prices').select('plan, period, amount_da');
@@ -121,7 +121,7 @@ const { rip, holder } = access.payment;
       const { data, error } = await sb.from('payment_requests')
         .select('id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at')
         .eq('user_id', uid).order('created_at', { ascending: false }).limit(20);
-      if (error) { list.textContent = 'Impossible de charger vos demandes.'; return; }
+      if (error) { list.textContent = ''; list.append(problem('Impossible d\'afficher vos demandes pour le moment.', 'Abonnement')); return; }
       render(data || []);
     }
 

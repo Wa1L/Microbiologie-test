@@ -65,7 +65,7 @@ const GOOGLE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fil
 
   <script>
     import { sb, BASE, setAccessCookie } from '../../scripts/supabase-client.js';
-    import { PLAN_LABELS, PERIOD_LABELS } from '../../scripts/ui.js';
+    import { PLAN_LABELS, PERIOD_LABELS, problemText } from '../../scripts/ui.js';
 
     const form = document.getElementById('auth-form') as HTMLFormElement;
     const msg = document.getElementById('auth-msg')!;
@@ -109,7 +109,7 @@ const GOOGLE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fil
       if (/provider is not enabled|unsupported provider/i.test(m)) return "La connexion Google n'est pas encore disponible. Utilisez votre e-mail.";
       if (/email not confirmed/i.test(m)) return "Confirmez d'abord votre e-mail (lien reçu par message).";
       if (/rate limit|too many/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
-      return 'Une erreur est survenue. Réessayez.';
+      return problemText();
     };
 
     function setMode(m: 'login' | 'signup') {

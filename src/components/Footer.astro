@@ -1,5 +1,6 @@
 ---
 import { BASE, AUTHOR, BRAND, TAGLINE, totalCases } from '../lib/structure';
+import { CONTACT_EMAIL, contactHref } from '../lib/contact.js';
 ---
 <footer class="site-foot">
   <div class="sf-in">
@@ -20,6 +21,7 @@ import { BASE, AUTHOR, BRAND, TAGLINE, totalCases } from '../lib/structure';
         <a href={`${BASE}/tarifs/`}>Tarifs</a>
         <a href={`${BASE}/progres/`}>Mes progrès</a>
         <a data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
+        <a href={contactHref()}>Nous contacter</a>
       </div>
     </div>
     <p class="sf-legal">

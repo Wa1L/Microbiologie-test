@@ -17,6 +17,7 @@ import Site from '../../layouts/Site.astro';
   </section>
   <script>
     import { sb, BASE } from '../../scripts/supabase-client.js';
+    import { problemText } from '../../scripts/ui.js';
     const form = document.getElementById('pw-form') as HTMLFormElement;
     const msg = document.getElementById('pw-msg')!;
     form.addEventListener('submit', async (e) => {
@@ -26,7 +27,7 @@ import Site from '../../layouts/Site.astro';
       const { data } = await sb.auth.getSession();
       if (!data.session) { msg.textContent = 'Lien expiré. Refaites une demande depuis « Mot de passe oublié ».'; return; }
       const { error } = await sb.auth.updateUser({ password });
-      if (error) { msg.textContent = 'Impossible de modifier le mot de passe. Réessayez.'; return; }
+      if (error) { msg.textContent = problemText('Impossible de modifier le mot de passe pour le moment.'); return; }
       msg.textContent = 'Mot de passe modifié. Redirection…';
       setTimeout(() => (location.href = BASE + 'compte/'), 900);
     });

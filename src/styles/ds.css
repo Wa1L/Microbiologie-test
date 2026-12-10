@@ -929,3 +929,5 @@ main:focus { outline: none; }
 [data-theme="dark"] .weak-item .wi-rank { color: #0b1020; }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 [data-theme="dark"] .plan-flag.alt { color: var(--warn); }
+.mc-problem { background: var(--bad-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.5; margin: 0 0 14px; }
+.mc-problem a { font-weight: 700; }

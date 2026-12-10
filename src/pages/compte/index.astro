@@ -70,7 +70,7 @@ import { icon } from '../../lib/icons.js';
 
   <script>
     import { sb, BASE, setAccessCookie } from '../../scripts/supabase-client.js';
-    import { PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS, el, da, fdate } from '../../scripts/ui.js';
+    import { PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS, el, da, fdate, problem } from '../../scripts/ui.js';
     const $ = (id: string) => document.getElementById(id)!;
     ($('acc-continue') as HTMLAnchorElement).href = BASE + 'cases/';
     ($('acc-dev') as HTMLAnchorElement).href = BASE + 'appareils/';
@@ -125,7 +125,7 @@ import { icon } from '../../lib/icons.js';
         .select('id, plan, period, amount_da, reference, status, receipt_path, created_at').eq('user_id', s.user.id).order('created_at', { ascending: false }).limit(30);
       const box = $('acc-pay');
       box.textContent = '';
-      if (pe) { box.append(el('p', { class: 'mk-meta' }, "Impossible de charger l'historique.")); return; }
+      if (pe) { box.append(problem("Impossible d'afficher l'historique des paiements pour le moment.", 'Mon compte')); return; }
       if (!pays || !pays.length) {
         box.append(el('div', { class: 'empty' }, el('p', {}, 'Aucun paiement pour l\'instant.'), el('a', { class: 'btn', href: BASE + 'tarifs/' }, 'Voir les offres')));
         return;

@@ -10,6 +10,7 @@
  *  9. Thème clair/sombre, menu latéral mobile, coches de progression
  */
 import { icon, partBadge } from '../lib/icons.js';
+import { CONTACT_EMAIL, contactHref } from '../lib/contact.js';
 import { germText } from '../lib/germs.js';
 
 (function () {
@@ -760,7 +761,7 @@ import { germText } from '../lib/germs.js';
     if (!app || app.dataset.ready === '1') return;
     app.dataset.ready = '1';
     loadAsset('cases.json').then(build).catch(function (e) {
-      app.innerHTML = '<p>Erreur : ' + (e && e.message ? e.message : e) + '</p>';
+      console.error(e); app.innerHTML = '<p class="mc-problem" role="alert">Impossible d\'afficher vos progrès pour le moment. Réessayez plus tard. Si le problème continue, écrivez-nous à <a href="' + contactHref('Mes progrès') + '">' + CONTACT_EMAIL + '</a>.</p>';
     });
 
     function build(data) {
@@ -939,7 +940,7 @@ import { germText } from '../lib/germs.js';
           tags: items.filter(function (i) { return i.k === 't'; }).map(function (i) { return { n: i.l, c: i.n }; })
         }, true);
       }).catch(function () {
-        app.innerHTML = '<p>Impossible de charger l\'index de recherche.</p>';
+        app.innerHTML = '<p class="mc-problem" role="alert">La recherche est momentanément indisponible. Réessayez plus tard. Si le problème continue, écrivez-nous à <a href="' + contactHref('Recherche') + '">' + CONTACT_EMAIL + '</a>.</p>';
       });
     });
 

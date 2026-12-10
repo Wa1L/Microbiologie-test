@@ -1,5 +1,6 @@
 ---
 import Site from '../../layouts/Site.astro';
+import { CONTACT_EMAIL, contactHref } from '../../lib/contact.js';
 ---
 <Site title="Mes appareils" description="Appareils connectés à votre compte MicroClinic.">
   <meta name="robots" content="noindex" slot="head" />
@@ -10,7 +11,7 @@ import Site from '../../layouts/Site.astro';
       <div id="dv-list"></div>
       <p class="dv-note">Un abonnement peut être utilisé sur <b>2 appareils</b> (par exemple un téléphone et un ordinateur).
         Un appareil inutilisé pendant 30 jours libère sa place automatiquement. Vous pouvez retirer un appareil vous-même
-        une fois par semaine. Besoin d'aide ? Écrivez-nous depuis la page de votre compte.</p>
+        une fois par semaine. Besoin d'aide ? Écrivez-nous à <a href={contactHref('Mes appareils')}>{CONTACT_EMAIL}</a>.</p>
     </div>
   </section>
   <style>
@@ -27,7 +28,8 @@ import Site from '../../layouts/Site.astro';
   </style>
   <script>
     import { sb, BASE, deviceId, setAccessCookie } from '../../scripts/supabase-client.js';
-    import { el, fdate } from '../../scripts/ui.js';
+    import { el, fdate, problem } from '../../scripts/ui.js';
+    import { CONTACT_EMAIL, contactHref } from '../../lib/contact.js';
     import { icon } from '../../lib/icons.js';
     const params = new URLSearchParams(location.search);
     const raw = params.get('next') || '';
@@ -48,7 +50,7 @@ import Site from '../../layouts/Site.astro';
     async function render(me: string) {
       const { data: rows, error } = await sb.from('user_devices').select('device_id, label, first_seen, last_seen').order('last_seen', { ascending: false });
       list.textContent = '';
-      if (error) { console.error(error); sub.textContent = 'Impossible de charger vos appareils pour le moment. Réessayez dans un instant.'; return; }
+      if (error) { console.error(error); sub.textContent = ''; list.append(problem('Impossible d\'afficher vos appareils pour le moment.', 'Mes appareils')); return; }
       const here = (rows || []).some((r) => r.device_id === me);
       sub.textContent = (rows || []).length + ' / 2 appareils utilisés.';
       if (limited && !here) {
@@ -69,7 +71,11 @@ import Site from '../../layouts/Site.astro';
     async function remove(id: string, me: string) {
       if (!confirm('Retirer cet appareil ? Vous ne pourrez plus en retirer un autre pendant 7 jours.')) return;
       const { error } = await sb.rpc('remove_device', { p_device: id });
-      if (error) { alert(/pourrez retirer/i.test(error.message) ? error.message : 'Impossible de retirer cet appareil pour le moment. Réessayez dans un instant.'); return; }
+      if (error) {
+        list.querySelector('.mc-problem')?.remove();
+        list.prepend(/pourrez retirer/i.test(error.message) ? el('p', { class: 'mc-problem', role: 'alert' }, error.message.replace(/^.*?(Vous pourrez)/, '$1') + '.') : problem('Impossible de retirer cet appareil pour le moment.', 'Mes appareils'));
+        return;
+      }
       if (next) { location.replace(next); return; }
       render(me);
     }
