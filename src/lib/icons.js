@@ -72,15 +72,15 @@ export const partBadge = (slug, size) => famBadge(PART_FAMILY[slug] || 'mix', si
 
 /* Famille d'une fiche : d'abord sa nature (systématique virale / bactérienne), sinon son groupe. */
 const GROUP_FAMILY = {
-  'Les Antibiotiques': 'antibiotics', 'Vaccination et Sérothérapie': 'antibiotics', 'Chimiothérapie antivirale': 'antibiotics',
-  'Techniques de Diagnostic en Virologie': 'techniques',
+  'Antibiotiques': 'antibiotics', 'Vaccination et sérothérapie': 'antibiotics', 'Chimiothérapie antivirale': 'antibiotics',
+  'Techniques de diagnostic en virologie': 'techniques',
   'Mycologie': 'myco', 'Parasitologie': 'myco',
   'Virologie': 'virus', 'Infections respiratoires virales': 'virus', 'Infections virales du SNC': 'virus',
-  'Infections cutanées virales': 'virus', 'Zoonoses Virales': 'virus', 'Infections virales néonatales': 'virus',
-  'Bactériologie': 'bacteria', 'Fondamentale Bactérienne': 'bacteria', 'Gastro-Entériques Bactériennes': 'bacteria',
-  'Infections à Staphylococcus': 'bacteria', 'Infections Cutanées Bactériennes': 'bacteria', 'Infections Urinaires': 'bacteria',
-  'Infections bactériennes du SNC': 'bacteria', 'Zoonoses Bactériennes': 'bacteria', 'Infections Respiratoires bactériennes': 'bacteria',
-  'Infections Bactérienne Maternofoetale': 'bacteria', 'IST et Infections Génitales': 'bacteria',
+  'Infections cutanées virales': 'virus', 'Zoonoses virales': 'virus', 'Infections virales néonatales': 'virus',
+  'Bactériologie': 'bacteria', 'Bactériologie fondamentale': 'bacteria', 'Infections gastro-intestinales bactériennes': 'bacteria',
+  'Infections à Staphylococcus': 'bacteria', 'Infections cutanées bactériennes': 'bacteria', 'Infections urinaires': 'bacteria',
+  'Infections bactériennes du SNC': 'bacteria', 'Zoonoses bactériennes': 'bacteria', 'Infections respiratoires bactériennes': 'bacteria',
+  'Infections bactériennes materno-fœtales': 'bacteria', 'IST et infections génitales': 'bacteria',
 };
 export function ficheFamily(group, subtitle = '', title = '') {
   if (/virale/i.test(subtitle)) return 'virus';

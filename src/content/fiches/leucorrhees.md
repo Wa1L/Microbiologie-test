@@ -1,7 +1,7 @@
 ---
 title: "Leucorrhées : étiologies et diagnostic"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "IST et Infections Génitales"
+part: "IST et infections génitales"
 order: 129
 ---
 

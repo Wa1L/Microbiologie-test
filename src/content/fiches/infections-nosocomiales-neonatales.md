@@ -1,7 +1,7 @@
 ---
 title: "Infections nosocomiales néonatales"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Bactérienne Maternofoetale"
+part: "Infections bactériennes materno-fœtales"
 order: 134
 ---
 

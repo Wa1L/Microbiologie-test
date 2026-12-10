@@ -1,7 +1,7 @@
 ---
 title: "Les angines : étiologies et diagnostic"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Respiratoires bactériennes"
+part: "Infections respiratoires bactériennes"
 order: 141
 ---
 

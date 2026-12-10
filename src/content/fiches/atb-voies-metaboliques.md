@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques et voies métaboliques : les antifolates"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 156
 ---
 

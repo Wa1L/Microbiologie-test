@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques agissant sur la synthèse de la paroi"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 152
 ---
 

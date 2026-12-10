@@ -1,7 +1,7 @@
 ---
 title: "Ulcérations génitales : étiologies et diagnostic"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "IST et Infections Génitales"
+part: "IST et infections génitales"
 order: 130
 ---
 

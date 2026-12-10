@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques : concentration-dépendants vs temps-dépendants"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 158
 ---
 

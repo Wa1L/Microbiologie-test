@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques inhibiteurs de la synthèse protéique"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 154
 ---
 

@@ -6,7 +6,7 @@ import { totalCases } from '../lib/structure';
   <h1 class="page-title">Recherche</h1>
   <p class="page-lede">
     Cherchez un germe, un antibiotique, un mécanisme de résistance ou un symptôme dans les
-    <b>{totalCases} cas cliniques</b>. Filtrez par partie, chapitre ou mot-clé — les accents sont ignorés.
+    <b>{totalCases} cas</b>, les fiches et les articles — les accents sont ignorés. Raccourci : <kbd>Ctrl</kbd> + <kbd>K</kbd>.
   </p>
 
   <div id="search-app">
@@ -24,7 +24,64 @@ import { totalCases } from '../lib/structure';
       <div class="tag-chip-row" id="sq-tags"></div>
     </div>
 
+    <div id="sq-other"></div>
+    <h2 class="sq-h" id="sq-cases-h">Cas</h2>
     <div class="result-count" id="sq-count">Chargement…</div>
     <div id="sq-results"></div>
   </div>
+  <script>
+    // Fiches et articles correspondants, au-dessus des cas (même saisie)
+    import { icon, famBadge } from '../lib/icons.js';
+    import { italicizeGerms } from '../lib/germs.js';
+    const BASE = (document.documentElement.getAttribute('data-base') || '').replace(/\/$/, '');
+    const norm = (s: string) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const box = document.getElementById('sq-other')!;
+    const input = document.getElementById('sq-input') as HTMLInputElement;
+    let items: any[] = [];
+    fetch(BASE + '/data/suggest.json').then((r) => r.json()).then((j) => { items = j.items.filter((i: any) => i.k === 'f' || i.k === 'b'); render(); });
+    function hl(parent: HTMLElement, text: string, toks: string[]) {
+      const n = norm(text); let i = 0;
+      const rs = toks.map((t) => [n.indexOf(t), n.indexOf(t) + t.length]).filter((r) => r[0] >= 0).sort((a, b) => a[0] - b[0]);
+      for (const [a, b] of rs) { if (a < i) continue; parent.append(text.slice(i, a)); const m = document.createElement('mark'); m.textContent = text.slice(a, b); parent.append(m); i = b; }
+      parent.append(text.slice(i));
+    }
+    function render() {
+      const q = norm(input.value).trim();
+      box.textContent = '';
+      if (!q) return;
+      const toks = q.split(/\s+/);
+      const subF = document.documentElement.classList.contains('sub-fiches');
+      for (const [k, label] of [['f', 'Fiches'], ['b', 'Articles']]) {
+        const hits = items.filter((it) => it.k === k && toks.every((t) => norm(it.l + ' ' + (it.c || '')).includes(t))).slice(0, 8);
+        if (!hits.length) continue;
+        const h = document.createElement('h2'); h.className = 'sq-h'; h.textContent = label + ' '; const n = document.createElement('span'); n.textContent = String(hits.length); h.append(n);
+        box.append(h);
+        const list = document.createElement('div'); list.className = 'sq-list';
+        for (const it of hits) {
+          const a = document.createElement('a'); a.className = 'result-item sq-row'; a.href = it.u;
+          const ic = document.createElement('span'); ic.className = 'sq-ic'; ic.innerHTML = k === 'f' ? famBadge(it.fm || 'syndromes') : icon('blog');
+          const t = document.createElement('span'); t.className = 'sq-t'; const tl = document.createElement('span'); hl(tl, it.l, toks); t.append(tl);
+          const sub = document.createElement('small'); sub.textContent = it.c || ''; t.append(sub);
+          italicizeGerms(t);
+          a.append(ic, t);
+          if (k === 'f' && !it.fr && !subF) { const l = document.createElement('span'); l.className = 'sb-lock'; l.title = 'Réservé aux abonnés'; l.innerHTML = icon('lock'); a.append(l); }
+          list.append(a);
+        }
+        box.append(list);
+      }
+    }
+    input.addEventListener('input', render);
+    // ?q= transmis depuis la barre de recherche
+    const q0 = new URLSearchParams(location.search).get('q');
+    if (q0 && !input.value) { input.value = q0; input.dispatchEvent(new Event('input')); }
+  </script>
+  <style is:global>
+    .sq-h { font-size: var(--fs-h2); margin: 26px 0 10px; display: flex; gap: 8px; align-items: baseline; }
+    .sq-h span { font-size: 14px; color: var(--text-3); font-weight: 600; }
+    .sq-list { display: grid; gap: 8px; }
+    .sq-row { display: flex !important; gap: 12px; align-items: center; text-decoration: none; color: var(--text); }
+    .sq-t { display: flex; flex-direction: column; gap: 2px; font-weight: 650; }
+    .sq-t small { color: var(--text-3); font-weight: 500; font-size: 13px; }
+    #search-app mark, .sq-t mark { background: var(--warn-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+  </style>
 </Base>

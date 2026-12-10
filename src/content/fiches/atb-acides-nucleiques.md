@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques agissant sur les acides nucléiques"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 155
 ---
 

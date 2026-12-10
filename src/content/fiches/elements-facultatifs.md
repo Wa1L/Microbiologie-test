@@ -1,7 +1,7 @@
 ---
 title: "Éléments facultatifs de la bactérie"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Fondamentale Bactérienne"
+part: "Bactériologie fondamentale"
 order: 88
 ---
 

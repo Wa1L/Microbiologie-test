@@ -1,7 +1,7 @@
 ---
 title: "Principales zoonoses virales émergentes"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Virales"
+part: "Zoonoses virales"
 order: 43
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: "Concept « One Health » (Une seule santé)"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Virales"
+part: "Zoonoses virales"
 order: 45
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: "Zoonoses bactériennes par morsures et griffures"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Bactériennes"
+part: "Zoonoses bactériennes"
 order: 122
 ---
 

@@ -10,6 +10,9 @@ export async function getStaticPaths() {
 
 const { fiche } = Astro.props;
 const plainTitle = fiche.data.title.replace(/<[^>]+>/g, '');
+// sommaire : titres des blocs (Caractères, Clinique, Diagnostic, Traitement…)
+const toc = [...(fiche.body || '').matchAll(/<div class="bt">([\s\S]*?)<\/div>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+import { icon } from '../../lib/icons.js';
 ---
 <Base title={`Fiche ${plainTitle}`} active="fiches" page="fiche" width="full">
   <nav class="crumbs">
@@ -18,6 +21,19 @@ const plainTitle = fiche.data.title.replace(/<[^>]+>/g, '');
     <span set:html={fiche.data.title} />
   </nav>
 
+  <div class="fiche-tools">
+    {toc.length > 1 && (
+      <details class="fiche-toc" open>
+        <summary><Fragment set:html={icon('toc')} />Sommaire <span>{toc.length} parties</span></summary>
+        <ol>{toc.map((t, i) => <li><a href={`#bloc-${i + 1}`} data-bloc={i + 1}>{t}</a></li>)}</ol>
+      </details>
+    )}
+    <div class="fiche-view seg" role="group" aria-label="Affichage de la fiche">
+      <button type="button" data-v="fluid" class="on" aria-pressed="true">Vue adaptée</button>
+      <button type="button" data-v="a4" aria-pressed="false">Vue A4</button>
+    </div>
+  </div>
+
   <div class="fiche-scroll">
     <div class="fiche-sheet">
       <div class="wm">{AUTHOR}</div>
@@ -25,10 +41,53 @@ const plainTitle = fiche.data.title.replace(/<[^>]+>/g, '');
     </div>
   </div>
 
-  <p class="no-print" style="text-align:center;color:var(--text-3);font-size:12.5px;margin-top:18px">
-    Fiche de systématique — DEMS Microbiologie · {AUTHOR}
-  </p>
+  <div class="fiche-end">
+    <button type="button" class="btn" id="fiche-read" aria-pressed="false"><Fragment set:html={icon('circle', 'i-off')} /><Fragment set:html={icon('check-circle', 'i-on')} /><span>Marquer comme lue</span></button>
+    <p>Fiche de systématique — DEMS Microbiologie · {AUTHOR}</p>
+  </div>
 <script is:inline define:vars={{ ficheId: fiche.id }}>
+  (function () {
+    var sheet = document.querySelector('.fiche-sheet');
+    var boxes = sheet.querySelectorAll('.box');
+    var small = matchMedia('(max-width: 900px)');
+    boxes.forEach(function (b, i) {
+      b.id = 'bloc-' + (i + 1);
+      var bt = b.querySelector('.bt');
+      if (!bt) return;
+      bt.setAttribute('role', 'button'); bt.tabIndex = 0;
+      bt.setAttribute('aria-expanded', 'true');
+      function flip() { if (!document.body.classList.contains('fiche-fluid') || !small.matches) return; var c = b.classList.toggle('closed'); bt.setAttribute('aria-expanded', String(!c)); }
+      bt.addEventListener('click', flip);
+      bt.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    });
+    // téléphone : blocs repliés sauf le premier
+    if (small.matches) boxes.forEach(function (b, i) { if (i > 0) { b.classList.add('closed'); var bt = b.querySelector('.bt'); if (bt) bt.setAttribute('aria-expanded', 'false'); } });
+    document.querySelectorAll('.fiche-toc a').forEach(function (a) {
+      a.addEventListener('click', function () { var b = document.getElementById('bloc-' + a.dataset.bloc); if (b) { b.classList.remove('closed'); var bt = b.querySelector('.bt'); if (bt) bt.setAttribute('aria-expanded', 'true'); } });
+    });
+    if (small.matches) { var toc = document.querySelector('.fiche-toc'); if (toc) toc.open = false; }
+    // vue adaptée / vue A4 (mémorisée)
+    function setView(v) {
+      document.body.classList.toggle('fiche-fluid', v !== 'a4');
+      document.querySelectorAll('.fiche-view button').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      try { localStorage.setItem('mc_fiche_view', v); } catch (e) {}
+    }
+    document.querySelectorAll('.fiche-view button').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.v); }); });
+    var saved = null; try { saved = localStorage.getItem('mc_fiche_view'); } catch (e) {}
+    setView(saved || 'fluid');
+    // « Marquer comme lue » (dans ccm_extra_v1.fr : synchronisé avec le compte)
+    var btn = document.getElementById('fiche-read');
+    function ex() { try { return JSON.parse(localStorage.getItem('ccm_extra_v1') || '{}'); } catch (e) { return {}; } }
+    function paint() { var on = !!(ex().fr || {})[ficheId]; btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('done', on); btn.querySelector('span').textContent = on ? 'Fiche lue' : 'Marquer comme lue'; }
+    btn.addEventListener('click', function () {
+      var x = ex(); x.fr = x.fr || {};
+      if (x.fr[ficheId]) delete x.fr[ficheId]; else x.fr[ficheId] = Date.now();
+      try { localStorage.setItem('ccm_extra_v1', JSON.stringify(x)); } catch (e) {}
+      paint();
+      if (window.mcToast) window.mcToast(x.fr[ficheId] ? 'Fiche marquée comme lue' : 'Fiche marquée non lue');
+    });
+    paint();
+  })();
   try {
     var r = JSON.parse(localStorage.getItem('ccm_fiche_recent') || '[]').filter(function (x) { return x.id !== ficheId; });
     r.unshift({ id: ficheId, ts: Date.now() });

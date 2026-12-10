@@ -1,7 +1,7 @@
 ---
 title: "Les nouveaux antibiotiques"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Fondamentale Bactérienne"
+part: "Bactériologie fondamentale"
 order: 83
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: "Infections respiratoires atypiques"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Respiratoires bactériennes"
+part: "Infections respiratoires bactériennes"
 order: 138
 ---
 

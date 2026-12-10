@@ -1,7 +1,7 @@
 ---
 title: "Zoonoses bactériennes à transmission vectorielle"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Bactériennes"
+part: "Zoonoses bactériennes"
 order: 121
 ---
 

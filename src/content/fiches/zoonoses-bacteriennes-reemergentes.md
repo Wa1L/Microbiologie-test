@@ -1,7 +1,7 @@
 ---
 title: "Zoonoses bactériennes réémergentes"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Bactériennes"
+part: "Zoonoses bactériennes"
 order: 118
 ---
 

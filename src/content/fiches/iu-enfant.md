@@ -1,7 +1,7 @@
 ---
 title: "Infections urinaires de l'enfant"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Urinaires"
+part: "Infections urinaires"
 order: 65
 ---
 

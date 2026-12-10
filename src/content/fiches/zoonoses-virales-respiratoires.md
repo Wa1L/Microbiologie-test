@@ -1,7 +1,7 @@
 ---
 title: "Zoonoses virales respiratoires émergentes"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Virales"
+part: "Zoonoses virales"
 order: 44
 ---
 

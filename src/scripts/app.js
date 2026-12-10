@@ -859,7 +859,7 @@ import { germText } from '../lib/germs.js';
         build({
           parts: r[1].parts,
           cases: items.filter(function (i) { return i.k === 'c'; }).map(function (i) {
-            return { p: i.p, s: i.s, l: i.l, g: i.g || [], t: [i.c, i.t].filter(Boolean).join(' — '), url: i.u };
+            return { p: i.p, s: i.s, l: i.l, g: i.g || [], t: [i.c, i.t].filter(Boolean).join(' — '), url: i.u, fr: i.fr };
           }),
           tags: items.filter(function (i) { return i.k === 't'; }).map(function (i) { return { n: i.l, c: i.n }; })
         }, true);
@@ -957,7 +957,8 @@ import { germText } from '../lib/germs.js';
           var url = c.url || (BASE + '/' + c.f.replace(/\.md$/, '') + '/');
           return '<a class="result-item" href="' + url + '">' +
             '<div class="ri-head">' + partBadge(c.p, 'sm') + ' ' + esc(c.l) +
-            '<span class="chip plain" style="margin-left:auto">' + (sec ? esc(sec.title) : '') + '</span></div>' +
+            '<span class="chip plain" style="margin-left:auto">' + (sec ? esc(sec.title) : '') + '</span>' +
+            (limited && !document.documentElement.classList.contains('sub-cases') ? (c.fr ? '<span class="sb-free">Gratuit</span>' : '<span class="sb-lock" style="margin-left:8px" title="Réservé aux abonnés">' + icon('lock') + '</span>') : '') + '</div>' +
             '<div class="ri-snip">' + snippet(c) + '</div>' +
             '<div class="ri-tags">' + highlightTags(c) + '</div></a>';
         }).join('') || emptyState('search', 'Aucun cas ne correspond — essayez un autre mot-clé (la recherche ignore les accents).', '', '');

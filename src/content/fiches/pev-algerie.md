@@ -1,7 +1,7 @@
 ---
 title: "Programme élargi de vaccination en Algérie"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Vaccination et Sérothérapie"
+part: "Vaccination et sérothérapie"
 order: 148
 ---
 

@@ -6,9 +6,15 @@ import { italicizeGerms } from '../lib/germs.js';
 (function () {
   'use strict';
   var BASE = (document.documentElement.getAttribute('data-base') || '').replace(/\/$/, '');
-  var KIND = { f: 'Fiches de cours', h: 'Chapitres', t: 'Germes, antibiotiques, techniques', b: 'Articles', c: 'Cas cliniques' };
-  var ORDER = ['f', 't', 'h', 'c', 'b'];
-  var MAX = { f: 4, t: 4, h: 3, c: 5, b: 2 };
+  var KIND = { c: 'Cas', f: 'Fiches', b: 'Articles', t: 'Germes et thèmes', h: 'Chapitres' };
+  var ORDER = ['c', 'f', 'b', 't', 'h'];
+  var MAX = { c: 5, f: 4, b: 3, t: 3, h: 2 };
+  // contenu payant montré verrouillé à qui n'a pas la formule (la recherche vend l'abonnement)
+  function locked(it) {
+    if (it.fr || (it.k !== 'c' && it.k !== 'f')) return false;
+    var c = document.documentElement.classList;
+    return !c.contains(it.k === 'c' ? 'sub-cases' : 'sub-fiches');
+  }
   var data = null, loading = null;
 
   function norm(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
@@ -132,6 +138,8 @@ import { italicizeGerms } from '../lib/germs.js';
           if (it.k === 'c' && it.t) body.appendChild(el('span', 'sb-teaser', it.t));
           italicizeGerms(body);
           a.appendChild(body);
+          if (locked(it)) { var lk = el('span', 'sb-lock'); lk.title = 'Réservé aux abonnés'; lk.innerHTML = icon('lock'); a.appendChild(lk); a.classList.add('is-locked'); }
+          else if (it.fr && (it.k === 'c' || it.k === 'f')) a.appendChild(el('span', 'sb-free', 'Gratuit'));
           list.appendChild(a);
           links.push(a);
         });

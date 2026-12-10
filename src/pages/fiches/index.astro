@@ -11,9 +11,9 @@ const strip = (t: string) => t.replace(/<[^>]+>/g, '');
 const norm = (t: string) => strip(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 // grandes familles pour les filtres rapides
 const FAMILY: Record<string, string> = {
-  'Bactériologie': 'bact', 'Fondamentale Bactérienne': 'bact',
-  'Virologie': 'virus', 'Techniques de Diagnostic en Virologie': 'virus', 'Chimiothérapie antivirale': 'virus',
-  'Les Antibiotiques': 'atb', 'Vaccination et Sérothérapie': 'atb',
+  'Bactériologie': 'bact', 'Bactériologie fondamentale': 'bact',
+  'Virologie': 'virus', 'Techniques de diagnostic en virologie': 'virus', 'Chimiothérapie antivirale': 'virus',
+  'Antibiotiques': 'atb', 'Vaccination et sérothérapie': 'atb',
   'Mycologie': 'myco', 'Parasitologie': 'myco',
 };
 const fam = (g: string) => FAMILY[g] ?? 'synd';
@@ -25,7 +25,7 @@ const FAMILIES = [
 const slug = (g: string) => 'g-' + norm(g).replace(/[^a-z0-9]+/g, '-');
 const kind = (t?: string) => /virale/i.test(t ?? '') ? 'Systématique virale' : /bact/i.test(t ?? '') ? 'Systématique bactérienne' : 'Fiche de révision';
 const freeCount = fiches.filter((f) => isFreeFiche(f.id)).length;
-const groups = ['Bactériologie', 'Fondamentale Bactérienne', 'Gastro-Entériques Bactériennes', 'Infections à Staphylococcus', 'Infections Cutanées Bactériennes', 'Infections Urinaires', 'Virologie', 'Infections respiratoires virales', 'Infections virales du SNC', 'Infections bactériennes du SNC', 'Infections cutanées virales', 'Zoonoses Virales', 'Zoonoses Bactériennes', 'Techniques de Diagnostic en Virologie', 'Infections virales néonatales', "Infections chez l'ID et le greffé", 'Chimiothérapie antivirale', 'Infections associées aux soins', 'Infections ostéoarticulaires', 'IST et Infections Génitales', 'Infections Bactérienne Maternofoetale', 'Infections Respiratoires bactériennes', 'Vaccination et Sérothérapie', 'Les Antibiotiques', 'Mix', 'Mycologie', 'Parasitologie', 'Autre'];
+const groups = ['Bactériologie', 'Bactériologie fondamentale', 'Infections gastro-intestinales bactériennes', 'Infections à Staphylococcus', 'Infections cutanées bactériennes', 'Infections urinaires', 'Virologie', 'Infections respiratoires virales', 'Infections virales du SNC', 'Infections bactériennes du SNC', 'Infections cutanées virales', 'Zoonoses virales', 'Zoonoses bactériennes', 'Techniques de diagnostic en virologie', 'Infections virales néonatales', "Infections de l'immunodéprimé et du greffé", 'Chimiothérapie antivirale', 'Infections associées aux soins', 'Infections ostéoarticulaires', 'IST et infections génitales', 'Infections bactériennes materno-fœtales', 'Infections respiratoires bactériennes', 'Vaccination et sérothérapie', 'Antibiotiques', 'Mix', 'Mycologie', 'Parasitologie', 'Autre'];
 const groupFam = (g: string) => ficheFamily(g);
 ---
 <Base title="Fiches de cours" active="fiches" page="fiches" width="wide">
@@ -81,7 +81,7 @@ const groupFam = (g: string) => ficheFamily(g);
                    data-free={isFreeFiche(f.id) ? '1' : ''}>
                   <span class="fr-ic" set:html={famBadge(ficheFamily(g, f.data.subtitle, strip(f.data.title)))} />
                   <span class="fr-txt"><b set:html={germHtml(f.data.title)} /><small>{kind(f.data.subtitle)}</small></span>
-                  <span class="fr-read" title="Déjà consultée" set:html={icon('check-circle')} />
+                  <span class="fr-read" title="Fiche lue" set:html={icon('check-circle')} />
                   {isFreeFiche(f.id) ? <span class="ct-free">Gratuit</span> : <span class="ct-lock" title="Réservé aux abonnés" set:html={icon('lock')} />}
                 </a>
               ))}
@@ -105,7 +105,8 @@ const groupFam = (g: string) => ficheFamily(g);
       var state = { fam: '', flag: '' };
       var recent = [];
       try { recent = JSON.parse(localStorage.getItem('ccm_fiche_recent') || '[]'); } catch (e) {}
-      var read = {}; recent.forEach(function (r) { read[r.id] = 1; });
+      var read = {};
+      try { read = (JSON.parse(localStorage.getItem('ccm_extra_v1') || '{}').fr) || {}; } catch (e) {}
       rows.forEach(function (r) { if (read[r.dataset.id]) r.classList.add('is-read'); });
       function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
       function apply() {

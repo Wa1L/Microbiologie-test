@@ -1,7 +1,7 @@
 ---
 title: "Sérothérapie anti-infectieuse"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Vaccination et Sérothérapie"
+part: "Vaccination et sérothérapie"
 order: 150
 ---
 

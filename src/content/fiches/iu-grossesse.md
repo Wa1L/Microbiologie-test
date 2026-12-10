@@ -1,7 +1,7 @@
 ---
 title: "Infections urinaires chez la femme enceinte"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Urinaires"
+part: "Infections urinaires"
 order: 66
 ---
 

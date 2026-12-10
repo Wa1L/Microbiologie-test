@@ -1,7 +1,7 @@
 ---
 title: "Coqueluche néonatale"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Bactérienne Maternofoetale"
+part: "Infections bactériennes materno-fœtales"
 order: 135
 ---
 

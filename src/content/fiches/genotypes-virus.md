@@ -1,7 +1,7 @@
 ---
 title: "Génotypes des virus d'intérêt médical"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Techniques de Diagnostic en Virologie"
+part: "Techniques de diagnostic en virologie"
 order: 48
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: "TIAC – Toxi-infections alimentaires collectives"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Gastro-Entériques Bactériennes"
+part: "Infections gastro-intestinales bactériennes"
 order: 81
 ---
 

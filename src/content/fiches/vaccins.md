@@ -1,7 +1,7 @@
 ---
 title: "Vaccins : classification, indications et innovations"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Vaccination et Sérothérapie"
+part: "Vaccination et sérothérapie"
 order: 147
 ---
 

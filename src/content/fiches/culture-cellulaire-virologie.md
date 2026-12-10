@@ -1,7 +1,7 @@
 ---
 title: "Culture cellulaire en virologie : virus cultivables et ECP"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Techniques de Diagnostic en Virologie"
+part: "Techniques de diagnostic en virologie"
 order: 47
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: "Gastro-entérite post-antibiotiques"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Gastro-Entériques Bactériennes"
+part: "Infections gastro-intestinales bactériennes"
 order: 82
 ---
 

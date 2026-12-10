@@ -1,7 +1,7 @@
 ---
 title: "Les zoonoses à bacilles Gram positif"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Zoonoses Bactériennes"
+part: "Zoonoses bactériennes"
 order: 119
 ---
 

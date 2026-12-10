@@ -1,7 +1,7 @@
 ---
 title: "Infection du patient neutropénique fébrile : étiologies et diagnostic"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections chez l'ID et le greffé"
+part: "Infections de l'immunodéprimé et du greffé"
 order: 56
 ---
 

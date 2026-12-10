@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques de la membrane externe : action et résistance"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 153
 ---
 

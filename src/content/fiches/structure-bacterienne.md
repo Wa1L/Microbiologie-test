@@ -1,7 +1,7 @@
 ---
 title: "Éléments obligatoires de la structure bactérienne"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Fondamentale Bactérienne"
+part: "Bactériologie fondamentale"
 order: 74
 ---
 

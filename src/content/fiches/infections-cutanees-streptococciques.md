@@ -1,7 +1,7 @@
 ---
 title: "Infections cutanées streptococciques"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Cutanées Bactériennes"
+part: "Infections cutanées bactériennes"
 order: 91
 ---
 

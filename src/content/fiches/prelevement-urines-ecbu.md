@@ -1,7 +1,7 @@
 ---
 title: "Prélèvement des urines (ECBU) et interprétation des résultats"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Urinaires"
+part: "Infections urinaires"
 order: 63
 ---
 

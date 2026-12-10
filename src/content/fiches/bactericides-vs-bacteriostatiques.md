@@ -1,7 +1,7 @@
 ---
 title: "Antibiotiques bactéricides vs bactériostatiques"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Les Antibiotiques"
+part: "Antibiotiques"
 order: 157
 ---
 

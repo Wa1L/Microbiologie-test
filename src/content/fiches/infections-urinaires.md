@@ -1,7 +1,7 @@
 ---
 title: "Infections urinaires : physiopathologie, épidémiologie, diagnostic"
 subtitle: "Fiche de révision – DEMS Microbiologie"
-part: "Infections Urinaires"
+part: "Infections urinaires"
 order: 62
 ---
 
