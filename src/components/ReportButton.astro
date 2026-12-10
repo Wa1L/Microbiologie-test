@@ -1,0 +1,21 @@
+---
+// Bouton « Signaler une anomalie » (cas, fiches, articles). Le formulaire est créé à la demande par report.js.
+import { icon } from '../lib/icons.js';
+interface Props { kind: 'cas' | 'fiche' | 'article'; title: string; variant?: 'chip' | 'line' }
+const { kind, title, variant = 'chip' } = Astro.props;
+const what = kind === 'cas' ? 'ce cas' : kind === 'fiche' ? 'cette fiche' : 'cet article';
+---
+{variant === 'line' ? (
+  <p class="rp-line">
+    <Fragment set:html={icon('flag')} />
+    <span>Une erreur ou une imprécision dans {what} ?</span>
+    <button type="button" class="rp-open rp-link" data-rp-kind={kind} data-rp-title={title}>Signaler une anomalie</button>
+  </p>
+) : (
+  <button type="button" class="rp-open rp-chip" data-rp-kind={kind} data-rp-title={title} title={`Signaler une erreur dans ${what}`}>
+    <Fragment set:html={icon('flag')} /><span>Signaler une anomalie</span>
+  </button>
+)}
+<script>
+  import '../scripts/report.js';
+</script>

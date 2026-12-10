@@ -1,4 +1,5 @@
 ---
+import ReportButton from '../../components/ReportButton.astro';
 import Base from '../../layouts/Base.astro';
 import { getCollection, render } from 'astro:content';
 import { parts, BASE, caseUrl, caseLabel, caseOrder } from '../../lib/structure';
@@ -118,6 +119,7 @@ if (post) {
           {casePart && <span class="chip"><Fragment set:html={partBadge(casePart.slug, 'sm')} />{casePart.roman} · {casePart.title}</span>}
           {caseChapter && <span class="chip plain">{caseChapter.title}</span>}
           {idx >= 0 && <span class="chip plain">{idx + 1} / {caseOrder.length}</span>}
+          <ReportButton kind="cas" title={`${label} — ${heading.replace(/<[^>]+>/g, '')}`} />
         </div>
       </header>
 
@@ -129,6 +131,8 @@ if (post) {
         </div>
         <aside class="q-panel" id="q-panel" hidden aria-label="Questions et réponses"></aside>
       </div>
+
+      <ReportButton kind="cas" variant="line" title={`${label} — ${heading.replace(/<[^>]+>/g, '')}`} />
 
       {related.length > 0 && (
         <section class="related">

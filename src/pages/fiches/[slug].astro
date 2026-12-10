@@ -13,6 +13,7 @@ const plainTitle = fiche.data.title.replace(/<[^>]+>/g, '');
 // sommaire : titres des blocs (Caractères, Clinique, Diagnostic, Traitement…)
 const toc = [...(fiche.body || '').matchAll(/<div class="bt">([\s\S]*?)<\/div>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
 import { icon } from '../../lib/icons.js';
+import ReportButton from '../../components/ReportButton.astro';
 ---
 <Base title={`Fiche ${plainTitle}`} active="fiches" page="fiche" width="full">
   <nav class="crumbs">
@@ -32,6 +33,7 @@ import { icon } from '../../lib/icons.js';
       <button type="button" data-v="fluid" class="on" aria-pressed="true">Vue adaptée</button>
       <button type="button" data-v="a4" aria-pressed="false">Vue A4</button>
     </div>
+    <ReportButton kind="fiche" title={`Fiche ${plainTitle}`} />
   </div>
 
   <div class="fiche-scroll">
@@ -44,6 +46,7 @@ import { icon } from '../../lib/icons.js';
   <div class="fiche-end">
     <button type="button" class="btn" id="fiche-read" aria-pressed="false"><Fragment set:html={icon('circle', 'i-off')} /><Fragment set:html={icon('check-circle', 'i-on')} /><span>Marquer comme lue</span></button>
     <p>Fiche de systématique — DEMS Microbiologie · {AUTHOR}</p>
+    <ReportButton kind="fiche" variant="line" title={`Fiche ${plainTitle}`} />
   </div>
 <script is:inline define:vars={{ ficheId: fiche.id }}>
   (function () {

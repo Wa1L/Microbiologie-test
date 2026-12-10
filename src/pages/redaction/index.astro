@@ -1,0 +1,20 @@
+---
+// Espace de rédaction des articles (Sveltia CMS). Chaque article publié ici est enregistré dans
+// src/content/blog/ du dépôt GitHub, puis Cloudflare reconstruit le site automatiquement.
+// Configuration générée : ./config.yml (voir config.yml.ts).
+import { BASE } from '../../lib/structure';
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Rédaction · MicroClinic</title>
+    <link rel="icon" href={`${BASE}/favicon.svg`} type="image/svg+xml" />
+    <link href={`${BASE}/redaction/config.yml`} type="application/yaml" rel="cms-config-url" />
+  </head>
+  <body>
+    <script is:inline src={`${BASE}/redaction/cms/sveltia-cms.js`}></script>
+  </body>
+</html>

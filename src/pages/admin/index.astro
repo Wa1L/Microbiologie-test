@@ -2,7 +2,9 @@
 import Site from '../../layouts/Site.astro';
 import sql04 from '../../../supabase/04-admin-appareils.sql?raw';
 import sql05 from '../../../supabase/05-admin.sql?raw';
-const migration = sql04 + '\n\n' + sql05;
+import sql06 from '../../../supabase/06-signalements.sql?raw';
+import { BASE as BASE_URL } from '../../lib/structure';
+const migration = sql04 + '\n\n' + sql05 + '\n\n' + sql06;
 ---
 <Site title="Administration" description="Espace d'administration MicroClinic.">
   <meta name="robots" content="noindex, nofollow" slot="head" />
@@ -14,6 +16,7 @@ const migration = sql04 + '\n\n' + sql05;
       </div>
       <div class="adm-head-acts" id="adm-head-acts" hidden>
         <button type="button" class="ab ghost" id="adm-notif" title="Recevoir une alerte du navigateur quand un reçu arrive (page ouverte)"><span aria-hidden="true">🔔</span> <span>Alertes</span></button>
+        <a class="ab ghost" href={`${BASE_URL}/redaction/`} target="_blank" rel="noopener"><span aria-hidden="true">✎</span> Écrire un article</a>
         <button type="button" class="ab ghost" id="adm-refresh"><span aria-hidden="true">↻</span> Actualiser</button>
       </div>
     </header>
@@ -25,6 +28,7 @@ const migration = sql04 + '\n\n' + sql05;
       <button type="button" data-tab="pending">Paiements en attente <span class="n" data-n="pending"></span></button>
       <button type="button" data-tab="done">Traités <span class="n" data-n="done"></span></button>
       <button type="button" data-tab="users">Comptes &amp; accès <span class="n" data-n="users"></span></button>
+      <button type="button" data-tab="reports">Signalements <span class="n" data-n="reports"></span></button>
       <button type="button" data-tab="content">Contenu</button>
       <button type="button" data-tab="log">Journal</button>
     </nav>
@@ -86,7 +90,7 @@ const migration = sql04 + '\n\n' + sql05;
     .atbl tbody tr.sel td { background: var(--accent-soft) !important; }
     .atbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .atbl .nw { white-space: nowrap; }
-    .atbl .sm { display: block; color: var(--text-3); font-size: 12px; }
+    .atbl .sm:not(.ab) { display: block; color: var(--text-3); font-size: 12px; }
     .atbl .em { overflow-wrap: anywhere; color: var(--text-2); }
     .atbl .only-split { display: none; }
     .adm-split.has-panel .atbl .c-mail, .adm-split.has-panel .atbl .c-act { display: none; }
@@ -100,6 +104,12 @@ const migration = sql04 + '\n\n' + sql05;
     .pill.bad { background: var(--bad-soft); color: var(--bad); }
     .pill.warn { background: var(--warn-soft); color: var(--warn); }
     .pill.acc { background: var(--accent-soft); color: var(--accent-ink); }
+    .rp-page { font-weight: 600; color: var(--accent); text-decoration: none; display: block; max-width: 280px; }
+    .rp-page:hover { text-decoration: underline; }
+    .rp-msg { white-space: pre-wrap; min-width: 260px; max-width: 460px; line-height: 1.45; }
+    .rp-acts { display: grid; gap: 6px; min-width: 200px; }
+    .rp-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .rp-note { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--card); color: var(--text); }
     .rc-btn { display: inline-flex; align-items: center; gap: 6px; }
     .muted { color: var(--text-3); font-size: 13px; }
 
@@ -230,7 +240,7 @@ const migration = sql04 + '\n\n' + sql05;
     const $ = (id: string) => document.getElementById(id)!;
     const view = $('adm-view');
     const tabsNav = $('adm-tabs');
-    const TABS = ['stats', 'pending', 'done', 'users', 'content', 'log'];
+    const TABS = ['stats', 'pending', 'done', 'users', 'reports', 'content', 'log'];
     let tab = 'stats';
     let me = '';
 
@@ -260,7 +270,7 @@ const migration = sql04 + '\n\n' + sql05;
       s.value = value; return s;
     }
     function copy(text: string, label = 'Copié') { navigator.clipboard?.writeText(text).then(() => toast(label), () => toast('Copie impossible', true)); }
-    const missingFn = (e: any) => !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || ''));
+    const missingFn = (e: any) => !!e && (e.code === 'PGRST202' || e.code === 'PGRST205' || e.code === '42883' || e.code === '42P01' || /could not find the (function|table)|does not exist/i.test(e.message || ''));
     const missingCol = (e: any) => !!e && (e.code === '42703' || /column .* does not exist/i.test(e.message || ''));
 
     /* ---------- export CSV (séparateur « ; » + BOM : s'ouvre directement dans Excel) ---------- */
@@ -323,14 +333,14 @@ const migration = sql04 + '\n\n' + sql05;
       const box = $('adm-mig'); box.hidden = false;
       box.append(el('div', { class: 'mig' },
         el('h3', {}, 'Une mise à jour de la base de données est nécessaire'),
-        el('p', {}, 'Le tableau de bord, les comptes, le contenu et le journal utilisent des fonctions qui ne sont pas encore installées dans Supabase. Les paiements fonctionnent déjà.'),
+        el('p', {}, 'Le tableau de bord, les comptes, les signalements, le contenu et le journal utilisent des fonctions qui ne sont pas encore installées dans Supabase. Les paiements fonctionnent déjà.'),
         el('ol', {},
           el('li', {}, 'Cliquez sur « Copier le SQL » ci-dessous.'),
           el('li', {}, 'Ouvrez Supabase → votre projet → SQL Editor → New query.'),
           el('li', {}, 'Collez (Ctrl+V), puis cliquez sur Run. Attendez « Success. No rows returned ».'),
           el('li', {}, 'Revenez ici et cliquez sur « Actualiser ».')),
         el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
-          el('button', { type: 'button', class: 'ab', onclick: () => copy(($('adm-sql') as HTMLTextAreaElement).value, 'SQL copié : collez-le dans Supabase → SQL Editor') }, 'Copier le SQL (migrations 04 + 05)'),
+          el('button', { type: 'button', class: 'ab', onclick: () => copy(($('adm-sql') as HTMLTextAreaElement).value, 'SQL copié : collez-le dans Supabase → SQL Editor') }, 'Copier le SQL (migrations 04 à 06)'),
           el('a', { class: 'ab ghost', href: 'https://supabase.com/dashboard/project/zgzsfavsphyslorcfbhh/sql/new', target: '_blank', rel: 'noopener' }, 'Ouvrir le SQL Editor ↗')),
         el('p', { class: 'muted', style: 'margin:10px 0 0' }, 'Sans danger si exécuté plusieurs fois. Aucune donnée existante n\'est supprimée.')));
     }
@@ -350,6 +360,7 @@ const migration = sql04 + '\n\n' + sql05;
         sb.from('payment_requests').select('id', head).neq('status', 'pending'),
       ]);
       setCount('pending', p.count, (pr.count || 0) > 0);
+      sb.from('reports').select('id', head).eq('status', 'open').then(({ count, error }) => { if (!error) setCount('reports', count, true); });
       setCount('done', d.count);
       const n = pr.count || 0;
       document.title = (n ? `(${n}) ` : '') + 'Administration · MicroClinic';
@@ -904,9 +915,73 @@ const migration = sql04 + '\n\n' + sql05;
     }
 
     /* =====================================================================
+       SIGNALEMENTS
+       ===================================================================== */
+    const RCAT: Record<string, string> = { corrige: 'Corrigé type', enonce: 'Énoncé / résultats', contenu: 'Contenu', affichage: 'Affichage', autre: 'Autre' };
+    const RKIND: Record<string, string> = { cas: 'Cas', fiche: 'Fiche', article: 'Article' };
+    const RSTATUS: Record<string, [string, string]> = { open: ['À traiter', 'warn'], done: ['Corrigé', 'ok'], dismissed: ['Sans suite', ''] };
+    let RF = { q: '', status: 'open', kind: '' };
+    async function loadReports() {
+      view.textContent = 'Chargement…';
+      const { data, error } = await sb.rpc('admin_reports', { p_limit: 2000 });
+      if (error) { if (missingFn(error)) return migNeeded(view); console.error(error); view.textContent = 'Impossible de charger les signalements.'; return; }
+      const rows: Row[] = data || [];
+      view.textContent = '';
+      const search = el('input', { type: 'search', placeholder: 'Rechercher : e-mail, cas, fiche, message…', 'aria-label': 'Rechercher dans les signalements', value: RF.q }) as HTMLInputElement;
+      const st = sel([['open', 'À traiter'], ['done', 'Corrigés'], ['dismissed', 'Sans suite'], ['', 'Tous']], RF.status);
+      const kd = sel([['', 'Cas, fiches et articles'], ['cas', 'Cas'], ['fiche', 'Fiches'], ['article', 'Articles']], RF.kind);
+      const body = el('tbody'), cnt = el('span', { class: 'cnt' });
+      const list = () => {
+        const q = RF.q.trim().toLowerCase();
+        return rows.filter((x) => (!RF.status || x.status === RF.status) && (!RF.kind || x.kind === RF.kind)
+          && (!q || [x.email, x.full_name, x.title, x.page, x.message, x.admin_note].some((v) => (v || '').toLowerCase().includes(q))));
+      };
+      async function setStatus(x: Row, status: string, note: string | null = null) {
+        const { error: e } = await sb.rpc('admin_report_set', { p_id: x.id, p_status: status, p_note: note });
+        if (e) { console.error(e); toast('Action impossible : ' + (e.message || 'erreur'), true); return; }
+        x.status = status; if (note != null) x.admin_note = note || null; x.resolved_at = status === 'open' ? null : new Date().toISOString();
+        toast(status === 'open' ? 'Signalement rouvert' : status === 'done' ? 'Marqué comme corrigé' : 'Classé sans suite');
+        paint(); counts();
+      }
+      const paint = () => {
+        const l = list();
+        const open = rows.filter((x) => x.status === 'open').length;
+        cnt.textContent = `${l.length} signalement${l.length > 1 ? 's' : ''}${open ? ` · ${open} à traiter` : ''}`;
+        body.textContent = '';
+        if (!l.length) { body.append(el('tr', {}, el('td', { colspan: 6, class: 'empty' }, rows.length ? 'Aucun signalement ne correspond.' : 'Aucun signalement pour l\'instant. Les étudiants peuvent signaler une erreur depuis chaque cas, fiche ou article.'))); return; }
+        for (const x of l) {
+          const noteIn = el('input', { type: 'text', maxlength: 1000, placeholder: 'Note interne (facultative)', value: x.admin_note || '', 'aria-label': 'Note interne', class: 'rp-note' }) as HTMLInputElement;
+          const acts = x.status === 'open'
+            ? [el('button', { type: 'button', class: 'ab ok sm', onclick: () => setStatus(x, 'done', noteIn.value.trim()) }, '✓ Corrigé'),
+               el('button', { type: 'button', class: 'ab ghost sm', onclick: () => setStatus(x, 'dismissed', noteIn.value.trim()) }, 'Sans suite')]
+            : [el('button', { type: 'button', class: 'ab ghost sm', onclick: () => setStatus(x, 'open') }, 'Rouvrir')];
+          body.append(el('tr', { class: 'row' },
+            el('td', { 'data-l': 'Date', class: 'nw' }, fd(x.created_at), el('span', { class: 'sm' }, ft(x.created_at))),
+            el('td', { 'data-l': 'Contenu' },
+              el('a', { href: x.page, target: '_blank', rel: 'noopener', class: 'rp-page' }, x.title || x.page),
+              el('span', { class: 'sm' }, RKIND[x.kind] || x.kind, ' · ', el('span', { class: 'pill ' + (x.category === 'corrige' || x.category === 'enonce' || x.category === 'contenu' ? 'bad' : '') }, RCAT[x.category] || x.category))),
+            el('td', { 'data-l': 'Message', class: 'wide rp-msg' }, x.message),
+            el('td', { 'data-l': 'Par', class: 'em' }, x.full_name ? el('span', {}, x.full_name, el('span', { class: 'sm' }, x.email || '')) : (x.email || '—')),
+            el('td', { 'data-l': 'Statut' }, el('span', { class: 'pill ' + (RSTATUS[x.status]?.[1] || '') }, RSTATUS[x.status]?.[0] || x.status),
+              x.resolved_at ? el('span', { class: 'sm' }, 'le ' + fd(x.resolved_at)) : null,
+              x.status !== 'open' && x.admin_note ? el('span', { class: 'sm' }, x.admin_note) : null),
+            el('td', { 'data-l': 'Actions' }, el('div', { class: 'rp-acts' }, x.status === 'open' ? noteIn : null, el('div', { class: 'rp-btns' }, acts)))));
+        }
+      };
+      search.addEventListener('input', debounce(() => { RF.q = search.value; paint(); }, 150));
+      st.addEventListener('change', () => { RF.status = st.value; paint(); });
+      kd.addEventListener('change', () => { RF.kind = kd.value; paint(); });
+      view.append(el('div', { class: 'adm-bar' }, search, st, kd, cnt, el('span', { class: 'sp' }),
+        csvBtn(() => csv('signalements', [['Date', (x) => fd(x.created_at) + ' ' + ft(x.created_at)], ['Type', (x) => RKIND[x.kind] || x.kind], ['Contenu', (x) => x.title], ['Adresse', (x) => x.page], ['Catégorie', (x) => RCAT[x.category] || x.category], ['Message', (x) => x.message], ['E-mail', (x) => x.email], ['Statut', (x) => RSTATUS[x.status]?.[0] || x.status], ['Note', (x) => x.admin_note || '']], list()))),
+        el('div', { class: 'adm-card' }, el('div', { class: 'adm-scroll' }, el('table', { class: 'atbl cards' },
+          el('thead', {}, el('tr', {}, ['Date', 'Contenu', 'Message', 'Par', 'Statut', 'Actions'].map((h) => el('th', {}, h)))), body))));
+      paint();
+    }
+
+    /* =====================================================================
        JOURNAL
        ===================================================================== */
-    const ACT: Record<string, [string, string]> = { approve: ['Paiement validé', 'ok'], reject: ['Paiement refusé', 'bad'], grant: ['Accès accordé', 'acc'], revoke: ['Accès retiré', 'bad'], reset_devices: ['Appareils réinitialisés', ''] };
+    const ACT: Record<string, [string, string]> = { approve: ['Paiement validé', 'ok'], reject: ['Paiement refusé', 'bad'], grant: ['Accès accordé', 'acc'], revoke: ['Accès retiré', 'bad'], reset_devices: ['Appareils réinitialisés', ''], report: ['Signalement traité', 'acc'] };
     function logDetail(x: Row) {
       const d = x.details || {};
       if (x.action === 'approve') return `${d.reference} · ${plan(d.plan)} ${PERIODS[d.period] || ''} · ${da(d.amount_da)} → jusqu'au ${fd(d.ends_at)}`;
@@ -914,6 +989,7 @@ const migration = sql04 + '\n\n' + sql05;
       if (x.action === 'grant') return `${plan(d.plan)} +${d.days} j → jusqu'au ${fd(d.ends_at)}${d.note ? ' — ' + d.note : ''}`;
       if (x.action === 'revoke') return `${plan(d.plan)} (fin prévue ${fd(d.ends_at)})`;
       if (x.action === 'reset_devices') return `${d.removed ?? 0} appareil(s) retiré(s)`;
+      if (x.action === 'report') return `${RSTATUS[d.status]?.[0] || d.status} · ${d.title || d.page}${d.note ? ' — ' + d.note : ''}`;
       return JSON.stringify(d);
     }
     async function loadLog() {
@@ -957,6 +1033,7 @@ const migration = sql04 + '\n\n' + sql05;
       if (t === 'stats') loadStats();
       else if (t === 'pending' || t === 'done') { view.textContent = 'Chargement…'; loadPayments(); }
       else if (t === 'users') renderUsers();
+      else if (t === 'reports') loadReports();
       else if (t === 'content') loadContent();
       else loadLog();
     }

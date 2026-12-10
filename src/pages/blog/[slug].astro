@@ -1,6 +1,7 @@
 ---
 import { readingMinutes } from '../../lib/reading';
 import Site from '../../layouts/Site.astro';
+import ReportButton from '../../components/ReportButton.astro';
 import { getCollection, render } from 'astro:content';
 import { BASE, AUTHOR } from '../../lib/structure';
 
@@ -37,6 +38,7 @@ const relFiches = post.data.fiches.map((id) => allFiches.find((f) => f.id === id
     <h1>{post.data.title}</h1>
     <div class="mk-meta" style="margin:0 0 28px">{AUTHOR} · Publié le <time datetime={post.data.date.toISOString()}>{date}</time>{updated && <> · Mis à jour le <time datetime={post.data.updated!.toISOString()}>{updated}</time></>} · {readingMinutes(post.body)} min de lecture</div>
     <div class="body"><Content /></div>
+    <ReportButton kind="article" variant="line" title={post.data.title} />
 
     {(relCases.length > 0 || relFiches.length > 0) && (
       <section class="related">

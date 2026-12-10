@@ -11,12 +11,15 @@ Supabase → **SQL Editor** → **New query**, collez puis **Run**, dans cet ord
 1. `supabase/03-progression.sql` (si ce n'est pas déjà fait)
 2. `supabase/04-admin-appareils.sql`
 3. `supabase/05-admin.sql`
+4. `supabase/06-signalements.sql`
 
-Plus simple : ouvrez `/admin/`. Si la mise à jour manque, un encadré orange apparaît avec un bouton **« Copier le SQL (migrations 04 + 05) »** : collez dans SQL Editor, **Run**, puis **Actualiser**.
+Plus simple : ouvrez `/admin/`. Si la mise à jour manque, un encadré orange apparaît avec un bouton **« Copier le SQL (migrations 04 à 06) »** : collez dans SQL Editor, **Run**, puis **Actualiser**.
 
 `04` active : le tableau de bord admin (stats, revenus, expirations), « Comptes & accès » (accorder ou prolonger un accès à la main), la **limite de 2 appareils par compte**, et l'e-mail du client sur chaque demande de paiement.
 
 `05` ajoute : le journal des actions admin (qui a validé quoi et quand), le motif obligatoire en cas de refus, les indicateurs du tableau de bord (conversion, inscriptions, fins sous 14 jours), la liste des comptes (formule, fin, appareils, dernière activité) et les statistiques de contenu (cas les plus ouverts, cas souvent « Ratés »).
+
+`06` ajoute : le bouton **« Signaler une anomalie »** sur chaque cas, fiche et article (réservé aux comptes connectés, 15 signalements maximum par jour et par compte) et l'onglet **Signalements** de `/admin/`.
 
 > Tant que `04` n'est pas exécuté, le site fonctionne comme avant : la limite d'appareils est simplement désactivée.
 
@@ -160,4 +163,40 @@ Sur `/admin/`, le bouton **🔔 Alertes** affiche aussi une notification du navi
 - **Valider** demande de confirmer en revoyant compte, formule, montant et référence (deux cases à cocher). **Refuser** demande un motif (modèles proposés), envoyé à l'étudiant par e-mail.
 - **Comptes & accès** : recherche par e-mail, nom ou référence ; filtres (abonnés, gratuits, fin sous 14 j) ; formule, fin, appareils, dernière activité, total payé ; « Gérer » : prolonger/accorder, retirer, réinitialiser les appareils ; export CSV.
 - **Contenu** : cas les plus ouverts (30 j), cas souvent notés « Raté » (à améliorer en priorité), cas les plus terminés.
-- **Journal** : chaque validation, refus, octroi, retrait et réinitialisation, avec l'administrateur, la date et le détail ; export CSV.
+- **Signalements (N)** : erreurs signalées par les étudiants (corrigé type, énoncé, contenu, affichage), avec le lien vers la page, le message et l'auteur. Corrigez le contenu, puis cliquez **✓ Corrigé** (ou **Sans suite**), avec une note interne facultative. Filtres « À traiter / Corrigés / Sans suite », recherche, export CSV.
+- **Journal** : chaque validation, refus, octroi, retrait, réinitialisation et signalement traité, avec l'administrateur, la date et le détail ; export CSV.
+
+---
+
+## Écrire un article (sans passer par un développeur)
+
+L'espace de rédaction est à l'adresse **`/redaction/`** (par exemple `https://microclinic.com/redaction/`). Chaque article enregistré est publié sur la page Blog et sur l'accueil **2 à 3 minutes plus tard** (le temps que Cloudflare reconstruise le site).
+
+### Une seule fois : créer votre clé d'accès GitHub (5 min)
+
+L'espace de rédaction enregistre les articles directement dans votre dépôt GitHub. Il lui faut une clé limitée à ce seul dépôt :
+
+1. GitHub → photo de profil → **Settings** → tout en bas **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. **Token name** : `MicroClinic rédaction`. **Expiration** : 1 an (notez la date dans votre agenda pour la renouveler).
+3. **Repository access** : **Only select repositories** → choisissez `wa1l/microbiologie-test`.
+4. **Permissions** → **Repository permissions** → **Contents** : **Read and write** (rien d'autre).
+5. **Generate token**, puis copiez la clé (elle commence par `github_pat_`). Elle ne sera plus affichée.
+6. Ouvrez `/redaction/` → **Se connecter avec un jeton d'accès** (« Sign In Using Access Token ») → collez la clé.
+
+La clé reste enregistrée dans ce navigateur : ne le faites que sur **votre** ordinateur ou téléphone. N'utilisez pas le bouton « Sign In with GitHub » (il demande un serveur supplémentaire). Si la clé est perdue ou volée : GitHub → Fine-grained tokens → **Delete**, puis créez-en une autre.
+
+### Publier un article
+
+1. `/redaction/` → **Articles** → **Nouveau** (« New Article »).
+2. Remplissez : **Titre**, **Résumé** (1 à 2 phrases, affiché sur Google), **Date**, **Catégorie** (par exemple **Nouveautés**).
+3. **Contenu** : écrivez comme dans un traitement de texte (titres, gras, italique pour les germes, listes, tableaux). Pour une image, glissez-la dans le texte : elle est ajoutée au site automatiquement.
+4. Facultatif : **Cas liés** (thèmes, par exemple « BLSE ») et **Fiches liées** : proposés en bas de l'article.
+5. **Enregistrer** (« Save »). C'est tout : l'article apparaît sur le site 2 à 3 minutes plus tard.
+
+- **Brouillon** : cochez « Brouillon » pour enregistrer sans publier ; décochez quand l'article est prêt, puis enregistrez.
+- **Corriger** un article : ouvrez-le, modifiez, remplissez « Mis à jour le », enregistrez.
+- **Supprimer** : ouvrez l'article → menu **⋯** → **Supprimer**.
+- **Vérifier la publication** : Cloudflare → Workers & Pages → microclinic → **Deployments** : le dernier déploiement porte le nom « Blog : nouvel article … ». S'il est en rouge (échec), le site reste sur la version précédente : ouvrez l'article, vérifiez la date et les champs, enregistrez à nouveau.
+
+> Le dépôt et la branche utilisés sont définis dans `src/pages/redaction/config.yml.ts` (`REPO` et `BRANCH`). Si un jour le site est déployé depuis une autre branche (par exemple `main`), il faut les modifier à cet endroit.
+

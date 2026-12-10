@@ -1,0 +1,1 @@
+Sveltia CMS 5.7.0 (@sveltia/cms, npm) — copie locale, licence MIT (LICENSE.txt).
