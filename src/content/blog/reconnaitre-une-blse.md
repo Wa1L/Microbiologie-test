@@ -4,6 +4,8 @@ description: "Les critères pour distinguer une bêta-lactamase à spectre élar
 date: 2026-12-08
 category: "Résistance"
 readingTime: 5
+keywords: ["BLSE"]
+fiches: ["depistage-bmr-bhre", "atb-synthese-paroi"]
 ---
 
 Chez les entérobactéries, deux mécanismes donnent une résistance aux céphalosporines de 3<sup>e</sup> génération (C3G). Les confondre conduit à un mauvais conseil thérapeutique.

@@ -4,54 +4,146 @@ import { icon } from '../../lib/icons.js';
 ---
 <Site title="Mon compte">
   <section class="mk-section">
-    <div class="mk-wrap" style="max-width:720px">
+    <div class="mk-wrap acc" style="max-width:820px">
       <h1 class="mk-h2">Mon compte</h1>
-      <p class="mk-sub" id="acc-hello">Chargement…</p>
-      <div class="mk-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-        <div class="mk-card"><span class="card-ic" set:html={icon('card')} /><h3>Abonnement</h3><p id="acc-plan">…</p></div>
-        <div class="mk-card"><span class="card-ic" set:html={icon('chart')} /><h3>Progression</h3><p id="acc-prog">…</p></div>
-        <div class="mk-card"><span class="card-ic" set:html={icon('receipt')} /><h3>Paiements</h3><p id="acc-pay">…</p></div>
+      <p class="mk-sub acc-id">
+        <span id="acc-email">Chargement…</span>
+        <button type="button" class="acc-reveal" id="acc-reveal" hidden aria-pressed="false">Afficher</button>
+      </p>
+
+      <div class="acc-plan mk-card" id="acc-plan-card">
+        <div class="acc-plan-main">
+          <span class="card-ic" set:html={icon('card')} />
+          <div>
+            <small>Formule</small>
+            <h2 id="acc-plan">…</h2>
+            <p id="acc-ends"></p>
+          </div>
+        </div>
+        <a class="mk-btn ghost" id="acc-renew" href="#">S'abonner</a>
       </div>
+
+      <div class="mk-grid acc-mini">
+        <div class="mk-card"><span class="card-ic" set:html={icon('chart')} /><h3>Progression</h3><p id="acc-prog">…</p></div>
+        <a class="mk-card" id="acc-dev" href="#"><span class="card-ic" set:html={icon('phone')} /><h3>Mes appareils</h3><p>2 appareils maximum par compte.</p></a>
+      </div>
+
+      <h2 class="acc-h">Historique des paiements</h2>
+      <div class="acc-pay" id="acc-pay"><p class="mk-meta">Chargement…</p></div>
+
       <div class="mk-btns" style="margin-top:28px">
-        <a class="mk-btn is-main" id="acc-continue" href="#">Continuer à étudier</a>
-        <a class="mk-btn ghost" id="acc-sub" href="#">S'abonner / renouveler</a>
-        <a class="mk-btn ghost" id="acc-dev" href="#"><Fragment set:html={icon('phone')} />Mes appareils</a>
+        <a class="mk-btn ghost" id="acc-continue" href="#">Continuer à étudier</a>
         <button class="mk-btn ghost" id="acc-logout" type="button" style="cursor:pointer;font:inherit;font-weight:700">Se déconnecter</button>
       </div>
     </div>
   </section>
+
+  <style is:global>
+    .acc-id { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .acc-reveal { border: 0; background: none; color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer; padding: 0; }
+    .acc-plan { display: flex !important; flex-direction: row !important; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .acc-plan-main { display: flex; gap: 14px; align-items: center; }
+    .acc-plan small { color: var(--text-3); font-weight: 650; font-size: 13px; }
+    .acc-plan h2 { margin: 2px 0; font-size: var(--fs-h2); }
+    .acc-plan p { margin: 0; color: var(--text-2); font-size: var(--fs-label); }
+    .acc-plan.warn { border-color: var(--warn); background: var(--warn-soft); }
+    .acc-mini { grid-template-columns: 1fr 1fr !important; }
+    .acc-mini a.mk-card { color: var(--text); text-decoration: none; }
+    @media (max-width: 560px) { .acc-mini { grid-template-columns: 1fr !important; } }
+    .acc-h { font-size: var(--fs-h2); margin: 34px 0 12px; }
+    .acc-pay table { width: 100%; border-collapse: collapse; font-size: var(--fs-label); }
+    .acc-pay th, .acc-pay td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .acc-pay th { color: var(--text-3); font-weight: 650; font-size: 13px; }
+    .acc-pay .st { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .st-approved { background: var(--ok-soft); color: var(--ok); }
+    .st-pending { background: var(--warn-soft); color: var(--warn); }
+    .st-rejected { background: var(--bad-soft); color: var(--bad); }
+    .acc-pay .rc { font-size: 13px; color: var(--text-3); }
+    .acc-pay .rc.miss { color: var(--warn); font-weight: 650; }
+    .acc-pay .rc a { color: var(--accent-ink); font-weight: 650; }
+    @media (max-width: 640px) {
+      .acc-pay thead { display: none; }
+      .acc-pay tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+      .acc-pay td { border: 0; padding: 0; }
+    }
+  </style>
+
   <script>
     import { sb, BASE, setAccessCookie } from '../../scripts/supabase-client.js';
+    import { PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS, el, da, fdate } from '../../scripts/ui.js';
     const $ = (id: string) => document.getElementById(id)!;
-    const PLANS: Record<string, string> = { fiches: 'Fiches de cours', cas: 'Cas cliniques', pack: 'Pack complet', pass_dems: 'Pass DEMS Microbiologie' };
     ($('acc-continue') as HTMLAnchorElement).href = BASE + 'cases/';
-    ($('acc-sub') as HTMLAnchorElement).href = BASE + 'abonnement/';
     ($('acc-dev') as HTMLAnchorElement).href = BASE + 'appareils/';
+    const renew = $('acc-renew') as HTMLAnchorElement;
+    renew.href = BASE + 'tarifs/';
+
+    // l'e-mail figure déjà dans le filigrane : on l'affiche masqué par défaut
+    const mask = (e: string) => { const [u, d] = e.split('@'); return (u.slice(0, 2) + '•••') + '@' + (d || ''); };
 
     (async () => {
       const { data } = await sb.auth.getSession();
       const s = data.session;
       if (!s) return location.replace(BASE + 'connexion/');
       setAccessCookie(s);
-      $('acc-hello').textContent = 'Connecté : ' + s.user.email;
+      const email = s.user.email || '';
+      const em = $('acc-email'), rv = $('acc-reveal');
+      em.textContent = 'Connecté : ' + mask(email);
+      rv.hidden = false;
+      rv.addEventListener('click', () => {
+        const show = rv.getAttribute('aria-pressed') !== 'true';
+        rv.setAttribute('aria-pressed', String(show));
+        rv.textContent = show ? 'Masquer' : 'Afficher';
+        em.textContent = 'Connecté : ' + (show ? email : mask(email));
+      });
 
       let done = 0;
-      try { done = Object.keys(JSON.parse(localStorage.getItem('ccm_progress_v1') || '{}')).length; } catch {}
-      $('acc-prog').textContent = done + ' cas terminé' + (done > 1 ? 's' : '');
+      try { done = Object.keys(JSON.parse(localStorage.getItem('ccm_progress_v1') || '{}')).filter((k) => k.includes('/cases/')).length; } catch {}
+      let read = 0;
+      try { read = Object.keys((JSON.parse(localStorage.getItem('ccm_extra_v1') || '{}').fr) || {}).length; } catch {}
+      $('acc-prog').textContent = `${done} cas terminé${done > 1 ? 's' : ''} · ${read} fiche${read > 1 ? 's' : ''} lue${read > 1 ? 's' : ''}`;
 
-      const { data: subs, error } = await sb.from('subscriptions').select('plan, ends_at').eq('user_id', s.user.id).eq('status', 'active').gt('ends_at', new Date().toISOString()).order('ends_at', { ascending: false }).limit(1);
-      const { data: pend } = await sb.from('payment_requests').select('id, receipt_path').eq('user_id', s.user.id).eq('status', 'pending');
-      const n = (pend || []).length, withReceipt = (pend || []).filter((p) => p.receipt_path).length;
-      $('acc-pay').textContent = n === 0 ? 'Aucune demande en cours.'
-        : withReceipt === n ? `${n} reçu${n > 1 ? 's' : ''} en cours de vérification.`
-        : `${n - withReceipt} demande${n - withReceipt > 1 ? 's' : ''} sans reçu — envoyez-le depuis « S'abonner ».`;
-
+      const { data: subs, error } = await sb.from('subscriptions').select('plan, ends_at').eq('user_id', s.user.id).eq('status', 'active')
+        .gt('ends_at', new Date().toISOString()).order('ends_at', { ascending: false }).limit(1);
       if (error || !subs || !subs.length) {
         $('acc-plan').textContent = 'Formule gratuite';
+        $('acc-ends').textContent = 'Blog, un cas gratuit par chapitre et quelques fiches.';
+        renew.textContent = 'Voir les offres';
+        renew.classList.replace('ghost', 'is-main');
       } else {
-        const d = new Date(subs[0].ends_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-        $('acc-plan').textContent = (PLANS[subs[0].plan] || subs[0].plan) + ' — jusqu\'au ' + d;
+        const sub = subs[0];
+        const end = new Date(sub.ends_at);
+        const left = Math.ceil((end.getTime() - Date.now()) / 864e5);
+        $('acc-plan').textContent = (PLAN_LABELS as any)[sub.plan] || sub.plan;
+        $('acc-ends').textContent = `Jusqu'au ${end.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} · ${left} jour${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}`;
+        renew.textContent = 'Renouveler';
+        renew.href = BASE + 'abonnement/?plan=' + encodeURIComponent(sub.plan);
+        if (left <= 14) { $('acc-plan-card').classList.add('warn'); renew.classList.replace('ghost', 'is-main'); }
       }
+
+      // historique des paiements, avec l'état du reçu
+      const { data: pays, error: pe } = await sb.from('payment_requests')
+        .select('id, plan, period, amount_da, reference, status, receipt_path, created_at').eq('user_id', s.user.id).order('created_at', { ascending: false }).limit(30);
+      const box = $('acc-pay');
+      box.textContent = '';
+      if (pe) { box.append(el('p', { class: 'mk-meta' }, "Impossible de charger l'historique.")); return; }
+      if (!pays || !pays.length) {
+        box.append(el('div', { class: 'empty' }, el('p', {}, 'Aucun paiement pour l\'instant.'), el('a', { class: 'btn', href: BASE + 'tarifs/' }, 'Voir les offres')));
+        return;
+      }
+      const receipt = (p: any) => p.receipt_path ? el('span', { class: 'rc' }, 'Reçu envoyé')
+        : p.status === 'pending' ? el('span', { class: 'rc miss' }, 'Reçu manquant · ', el('a', { href: BASE + 'abonnement/' }, 'envoyer'))
+        : el('span', { class: 'rc' }, '—');
+      box.append(el('table', {},
+        el('thead', {}, el('tr', {}, ['Date', 'Formule', 'Montant', 'Référence', 'Statut', 'Reçu'].map((h) => el('th', {}, h)))),
+        el('tbody', {}, pays.map((p: any) => el('tr', {},
+          el('td', {}, fdate(p.created_at)),
+          el('td', {}, `${(PLAN_LABELS as any)[p.plan] || p.plan} · ${(PERIOD_LABELS as any)[p.period] || p.period}`),
+          el('td', {}, da(p.amount_da)),
+          el('td', {}, p.reference || '—'),
+          el('td', {}, el('span', { class: 'st st-' + p.status }, (STATUS_LABELS as any)[p.status] || p.status)),
+          el('td', {}, receipt(p)),
+        ))),
+      ));
     })();
 
     $('acc-logout').addEventListener('click', async () => {

@@ -848,3 +848,26 @@ td.sir-r .sir-chip { background: var(--bad-soft); color: var(--bad); }
 .sb-lock { margin-left: auto; flex: none; color: var(--text-3); display: grid; place-items: center; }
 .sb-lock .ic { width: 15px; height: 15px; }
 .sb-free { margin-left: auto; flex: none; font-size: 12px; font-weight: 700; color: var(--free, var(--ok)); background: var(--free-soft, var(--ok-soft)); padding: 2px 8px; border-radius: 999px; align-self: center; }
+.rv-when { font-size: 13px; color: var(--text-3); font-weight: 600; margin-left: 8px; }
+.rv-when.due { color: var(--warn); }
+.exam-panel .panel-head h3 { display: flex; align-items: center; gap: 8px; }
+.exam-panel .panel-head .ic { width: 18px; height: 18px; color: var(--accent-ink); }
+.wg-list { display: grid; gap: 6px; }
+.wg-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) 1fr auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); text-decoration: none; color: var(--text); font-size: var(--fs-label); }
+.wg-row:hover { border-color: var(--accent-line); }
+.wg-bar { height: 8px; border-radius: 99px; background: var(--bg-soft); overflow: hidden; }
+.wg-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--warn), var(--bad)); border-radius: 99px; }
+.wg-n { font-size: 13px; color: var(--text-3); white-space: nowrap; }
+.wg-n b { font-weight: 700; }
+@media (max-width: 640px) { .wg-row { grid-template-columns: 1fr auto; } .wg-bar { display: none; } }
+.radar-card svg { max-width: 440px; margin: 0 auto; display: block; }
+.author-box { display: flex; gap: 16px; align-items: flex-start; margin-top: 32px; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--card); }
+.author-box .about-avatar { width: 56px; height: 56px; font-size: 18px; }
+.author-box p { margin: 4px 0 0; color: var(--text-2); font-size: var(--fs-label); line-height: 1.6; }
+.author-box .author-role { color: var(--text-3); }
+.author-box .mk-more { display: inline-block; margin-top: 8px; font-size: var(--fs-label); }
+.price-grid .mk-plan.hot::before { content: none !important; display: none !important; }
+.pw-eye .ic { width: 20px; height: 20px; }
+.pw-eye .i-hide, .pw-eye[aria-pressed="true"] .i-show { display: none; }
+.pw-eye[aria-pressed="true"] .i-hide { display: block; }
+.google-btn .ic { width: 18px; height: 18px; }

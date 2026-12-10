@@ -734,6 +734,7 @@ import { germText } from '../lib/germs.js';
       }
       var nextTodo = null;
       for (var oi = 0; oi < order.length; oi++) { if (!keyMatches(progStore, normRel(order[oi].c))) { nextTodo = order[oi]; break; } }
+      html += '<div class="app-panel exam-panel"><div class="panel-head"><h3>' + icon('calendar-clock') + ' Date de l\'examen</h3></div><div id="exam-box">' + examWidget(order.length) + '</div></div>';
       html += '<div class="resume-row">';
       if (ex.last && ex.last.u) {
         html += '<a class="resume-card main" href="' + esc(ex.last.u) + '"><span class="rc-k">Reprendre</span><b>' + esc(ex.last.l || 'Dernier cas') + '</b>' +
@@ -747,17 +748,21 @@ import { germText } from '../lib/germs.js';
 
       /* à revoir */
       var favHtml = [], RCLS = { ok: 'st-ok', mid: 'st-mid', ko: 'st-ko' };
-      Object.keys(favStore).sort(function (a, b) { return favStore[b] - favStore[a]; }).forEach(function (k) {
+      var rvs = ex.rv || {};
+      function dueOf(k) { return rvs[k] ? rvs[k].due : favStore[k]; }
+      Object.keys(favStore).sort(function (a, b) { return dueOf(a) - dueOf(b); }).forEach(function (k) {
         var hit = null;
         order.forEach(function (o) { var u = normRel(o.c); if (k.slice(-u.length) === u) hit = o; });
         if (!hit) return;
         favCount++;
         var r = ex.rating[k];
         favHtml.push('<a class="result-item" href="' + normRel(hit.c) + '"><div class="ri-head"><span class="' + (r ? RCLS[r] : 'st-mid') + '">' + icon(r ? RATING_IC[r] : 'bookmark') + '</span> ' + esc(labelOf(hit.c)) +
+          '<span class="rv-when' + (/aujourd/.test(nextReviewLabel(k) || 'aujourd') ? ' due' : '') + '">' + esc(nextReviewLabel(k) || 'à revoir aujourd\'hui') + '</span>' +
           '<span class="chip plain" style="margin-left:auto">' + esc(hit.sec.title) + '</span></div></a>');
       });
       var firstChap = data.parts[0] && data.parts[0].sections[0];
-      html += '<div class="app-panel"><div class="panel-head"><h3>À revoir</h3><span class="chip plain">' + favCount + '</span></div>' +
+      html += '<div class="app-panel" id="revoir"><div class="panel-head"><h3>À revoir</h3><span class="chip plain">' + dueReviews().length + ' aujourd\'hui · ' + favCount + ' au total</span></div>' +
+        '<p class="muted">Révision espacée : un cas noté « Partiel » ou « Raté » revient après 1, 3, 7 puis 14 jours ; chaque « Trouvé » le fait avancer d\'un palier.</p>' +
         (favHtml.length ? favHtml.join('') : emptyState('bookmark', 'Rien à revoir — commencez par le chapitre 1.', firstChap ? BASE + '/cases/' + data.parts[0].slug + '/' + firstChap.slug + '/' : BASE + '/cases/', 'Ouvrir le chapitre 1')) + '</div>';
 
       /* annotations */
@@ -829,7 +834,34 @@ import { germText } from '../lib/germs.js';
         '<p class="muted">Chapitres classés par cas restants et cas à revoir.</p>' +
         '<ul class="weak-list">' + weakHtml + '</ul></div>';
 
+      html += '<div class="app-panel" id="weak-germs"><div class="panel-head"><h3>Points faibles par germe</h3></div>' +
+        '<p class="muted">D\'après vos notes « Partiel » et « Raté ».</p><div class="wg-list">…</div></div>';
+
       app.innerHTML = html;
+      var eb = document.getElementById('exam-box');
+      (function rerender() { bindExam(eb, function () { eb.innerHTML = examWidget(order.length); rerender(); }); })();
+
+      // points faibles par germe (métadonnées publiques des cas)
+      caseMetaData().then(function (meta) {
+        var by = {};
+        Object.keys(ex.rating).forEach(function (k) {
+          var m = meta[stemOf(k)]; if (!m || !m.g) return;
+          var g = by[m.g] = by[m.g] || { g: m.g, ok: 0, mid: 0, ko: 0 };
+          g[ex.rating[k]] = (g[ex.rating[k]] || 0) + 1;
+        });
+        var list = Object.keys(by).map(function (k) { var g = by[k]; g.n = g.ok + g.mid + g.ko; g.score = (2 * g.ko + g.mid) / (2 * g.n); return g; })
+          .filter(function (g) { return g.mid + g.ko > 0; })
+          .sort(function (a, b) { return b.score - a.score || (b.ko + b.mid) - (a.ko + a.mid); }).slice(0, 8);
+        var box = document.querySelector('#weak-germs .wg-list');
+        if (!box) return;
+        if (!list.length) { box.innerHTML = emptyState('target', 'Aucun point faible repéré — notez vos cas après le corrigé pour les voir apparaître ici.', '', ''); return; }
+        box.innerHTML = list.map(function (g) {
+          var pct = Math.round(g.score * 100);
+          return '<a class="wg-row" href="' + BASE + '/cases/?germ=' + encodeURIComponent(g.g) + '"><span class="wg-name">' + germText(g.g) + '</span>' +
+            '<span class="wg-bar"><i style="width:' + Math.max(6, pct) + '%"></i></span>' +
+            '<span class="wg-n"><b class="st-ko">' + g.ko + ' raté' + (g.ko > 1 ? 's' : '') + '</b> · <b class="st-mid">' + g.mid + ' partiel' + (g.mid > 1 ? 's' : '') + '</b> · ' + g.ok + ' trouvé' + (g.ok > 1 ? 's' : '') + '</span></a>';
+        }).join('');
+      });
     }
   }
 

@@ -29,6 +29,11 @@ const blog = defineCollection({
     category: z.string().default('Article'),
     readingTime: z.number().default(5),
     draft: z.boolean().default(false),
+    // date de dernière mise à jour (affichée « Mis à jour le … »)
+    updated: z.coerce.date().optional(),
+    // cas liés : mots-clés des cas (tags de l'index) ; fiches liées : identifiants de fiches
+    keywords: z.array(z.string()).default([]),
+    fiches: z.array(z.string()).default([]),
   }),
 });
 

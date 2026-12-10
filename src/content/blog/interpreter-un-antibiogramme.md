@@ -4,6 +4,8 @@ description: "Une méthode simple pour lire un antibiogramme sans erreur : ident
 date: 2026-12-01
 category: "Antibiogramme"
 readingTime: 5
+keywords: ["CMI / antibiogramme"]
+fiches: ["atb-synthese-paroi", "atb-pk-pd"]
 ---
 
 L'antibiogramme n'est pas une liste de « S » et de « R » à recopier : c'est une **information à interpréter**. Voici une méthode en cinq étapes.

@@ -229,6 +229,9 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
       document.querySelectorAll('.ptab').forEach(function (b) {
         b.addEventListener('click', function () { selectPart(b.dataset.part); history.replaceState(null, '', b.dataset.part ? '#' + b.dataset.part : location.pathname); });
       });
+      // ?germ= (lien « points faibles » du tableau de bord)
+      var pg = new URLSearchParams(location.search).get('germ');
+      if (pg) { var gs = document.getElementById('f-germ'); if ([].some.call(gs.options, function (o) { return o.value === pg; })) { gs.value = pg; state.germ = pg; } }
       var h = location.hash.slice(1);
       if (h && document.querySelector('.ptab[data-part="' + h + '"]')) selectPart(h); else apply();
       addEventListener('hashchange', function () { var x = location.hash.slice(1); if (document.querySelector('.ptab[data-part="' + x + '"]')) selectPart(x); });

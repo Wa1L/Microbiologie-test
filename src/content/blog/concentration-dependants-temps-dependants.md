@@ -4,6 +4,8 @@ description: "Pourquoi les aminosides se donnent en dose unique et les bêta-lac
 date: 2026-12-05
 category: "Antibiotiques"
 readingTime: 4
+keywords: ["CMI / antibiogramme"]
+fiches: ["atb-pk-pd"]
 ---
 
 Deux molécules à la même CMI ne se dosent pas de la même façon. Le mode d'action pharmacodynamique (PD) conditionne le schéma d'administration.

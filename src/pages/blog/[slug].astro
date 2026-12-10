@@ -10,19 +10,64 @@ export async function getStaticPaths() {
 }
 const { post } = Astro.props;
 const { Content } = await render(post);
-const date = post.data.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const fdate = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const date = fdate(post.data.date);
+const updated = post.data.updated && +post.data.updated > +post.data.date ? fdate(post.data.updated) : '';
+import fs from 'node:fs';
+import { caseUrl, caseLabel, parts } from '../../lib/structure';
+import { isFreeCase } from '../../lib/access.js';
+import { icon, famBadge, ficheFamily, partBadge } from '../../lib/icons.js';
+import { germText } from '../../lib/germs.js';
+import { AUTHOR_INFO } from '../../lib/author';
+// cas liés : tags de l'index, cas gratuits d'abord ; fiches liées : identifiants du front matter
+const idx = JSON.parse(fs.readFileSync('public/data/search-index.json', 'utf-8'));
+const kw = post.data.keywords;
+const relCases = kw.length ? idx.cases
+  .filter((c: any) => kw.some((k: string) => c.g.includes(k)))
+  .map((c: any) => { const [, p, ch, stem] = c.f.split('/'); return { url: caseUrl(c.f + '.md'), label: caseLabel(stem), part: p, chap: parts.find((x) => x.slug === p)?.chapters.find((x) => x.slug === ch)?.title || '', free: isFreeCase(p, ch, stem) }; })
+  .sort((a: any, b: any) => Number(b.free) - Number(a.free)).slice(0, 3) : [];
+const allFiches = await getCollection('fiches');
+const strip = (x: string) => x.replace(/<[^>]+>/g, '');
+const relFiches = post.data.fiches.map((id) => allFiches.find((f) => f.id === id)).filter(Boolean).map((f: any) => ({ id: f.id, title: strip(f.data.title), fam: ficheFamily(f.data.part, f.data.subtitle, strip(f.data.title)) }));
 ---
 <Site title={post.data.title} active="blog" description={post.data.description}>
   <article class="mk-article">
     <a href={`${BASE}/blog/`} class="mk-more" style="margin:0">← Tous les articles</a>
     <div style="margin-top:18px"><span class="mk-tag">{post.data.category}</span></div>
     <h1>{post.data.title}</h1>
-    <div class="mk-meta" style="margin:0 0 28px">{AUTHOR} · {date} · {readingMinutes(post.body)} min de lecture</div>
+    <div class="mk-meta" style="margin:0 0 28px">{AUTHOR} · Publié le <time datetime={post.data.date.toISOString()}>{date}</time>{updated && <> · Mis à jour le <time datetime={post.data.updated!.toISOString()}>{updated}</time></>} · {readingMinutes(post.body)} min de lecture</div>
     <div class="body"><Content /></div>
-    <div class="mk-note">
-      <b>Envie de vous entraîner ?</b> Les cas cliniques corrigés et les fiches de cours sont à lire dans
-      <a href={`${BASE}/cases/`}>Cas cliniques</a> et <a href={`${BASE}/fiches/`}>Fiches</a> —
-      <a href={`${BASE}/tarifs/`}>voir les tarifs</a>.
-    </div>
+
+    {(relCases.length > 0 || relFiches.length > 0) && (
+      <section class="related">
+        <h2 class="related-h">S'entraîner sur ce thème</h2>
+        <div class="related-list">
+          {relCases.map((c: any) => (
+            <a class="related-item" href={c.url}>
+              <Fragment set:html={partBadge(c.part)} />
+              <span><small>Cas clinique{c.free ? ' · gratuit' : ''}</small><b>{c.label}</b> <small>{c.chap}</small></span>
+              <Fragment set:html={icon(c.free ? 'arrow' : 'lock')} />
+            </a>
+          ))}
+          {relFiches.map((f: any) => (
+            <a class="related-item" href={`${BASE}/fiches/${f.id}/`}>
+              <Fragment set:html={famBadge(f.fam)} />
+              <span><small>Fiche de cours</small><b set:html={germText(f.title)} /></span>
+              <Fragment set:html={icon('arrow')} />
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <aside class="author-box">
+      <div class="about-avatar" aria-hidden="true">WN</div>
+      <div>
+        <b>{AUTHOR_INFO.name}</b>
+        <p class="author-role">{AUTHOR_INFO.role}</p>
+        <p>{AUTHOR_INFO.intro}</p>
+        <a class="mk-more" href={`${BASE}/#qui-suis-je`}>En savoir plus →</a>
+      </div>
+    </aside>
   </article>
 </Site>
