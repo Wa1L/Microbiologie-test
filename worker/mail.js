@@ -6,6 +6,9 @@
  *   ADMIN_EMAIL     adresse qui reçoit l'alerte « nouveau reçu »
  *   MAIL_FROM       ex. « MicroClinic <contact@votre-domaine.com> » (domaine vérifié chez Resend)
  *   SITE_URL        ex. « https://votre-domaine.com »
+ * Facultatif : alerte WhatsApp « nouveau reçu » via CallMeBot (gratuit, usage personnel)
+ *   CALLMEBOT_PHONE   votre numéro au format international, ex. 213555123456
+ *   CALLMEBOT_APIKEY  clé reçue de CallMeBot (Secret)
  */
 const PLAN = { fiches: 'Fiches de cours', cas: 'Cas cliniques', pack: 'Pack complet', pass_dems: 'Pass DEMS Microbiologie' };
 const PERIOD = { monthly: '1 mois', yearly: '1 an', pass: '6 mois' };
@@ -51,13 +54,21 @@ export async function paymentHook(request, env, ctx) {
   let p;
   try { p = await request.json(); } catch { return new Response('Bad request', { status: 400 }); }
   if (p.table !== 'payment_requests' || p.type !== 'UPDATE' || !p.record || !p.old_record) return new Response('ignored');
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return new Response('mail not configured');
+  const mail = !!(env.RESEND_API_KEY && env.MAIL_FROM);
+  const wa = !!(env.CALLMEBOT_PHONE && env.CALLMEBOT_APIKEY);
+  if (!mail && !wa) return new Response('notifications not configured');
 
   const r = p.record, o = p.old_record;
   const site = (env.SITE_URL || 'https://microclinic.dallkurayaml.workers.dev').replace(/\/$/, '');
   const what = `${PLAN[r.plan] || r.plan} · ${PERIOD[r.period] || r.period} · ${da(r.amount_da)}`;
   const jobs = [];
 
+  if (!o.receipt_path && r.receipt_path && r.status === 'pending' && wa) {
+    const text = `🧾 MicroClinic : nouveau reçu ${r.reference} — ${what}\n${r.email || ''}\n${site}/admin/#pending`;
+    jobs.push(fetch(`https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(env.CALLMEBOT_PHONE)}&apikey=${encodeURIComponent(env.CALLMEBOT_APIKEY)}&text=${encodeURIComponent(text)}`)
+      .then((x) => { if (!x.ok) console.log('callmebot', x.status); }, (e) => console.log('callmebot', e)));
+  }
+  if (!mail) { ctx.waitUntil(Promise.all(jobs)); return new Response('ok'); }
   if (!o.receipt_path && r.receipt_path && r.status === 'pending') {
     if (env.ADMIN_EMAIL) jobs.push(send(env, env.ADMIN_EMAIL, `🧾 Nouveau reçu ${r.reference} — ${da(r.amount_da)}`,
       layout('Nouveau reçu à vérifier', `<p><b>${esc(r.email || r.user_id)}</b><br>${esc(what)}<br>Référence : <b>${esc(r.reference)}</b></p>`,

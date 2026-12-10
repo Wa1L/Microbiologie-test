@@ -1,274 +1,984 @@
 ---
 import Site from '../../layouts/Site.astro';
+import sql04 from '../../../supabase/04-admin-appareils.sql?raw';
+import sql05 from '../../../supabase/05-admin.sql?raw';
+const migration = sql04 + '\n\n' + sql05;
 ---
 <Site title="Administration" description="Espace d'administration MicroClinic.">
   <meta name="robots" content="noindex, nofollow" slot="head" />
-  <section class="mk-section">
-    <div class="mk-wrap" style="max-width:1080px">
-      <h1 class="mk-h2">Administration</h1>
-      <p class="mk-sub" id="adm-sub">Vérification de l'accès…</p>
-      <div class="adm-tabs" id="adm-tabs" hidden>
-        <button type="button" class="on" data-tab="stats">Tableau de bord</button>
-        <button type="button" data-tab="pending">Paiements en attente <span id="adm-badge"></span></button>
-        <button type="button" data-tab="done">Traités</button>
-        <button type="button" data-tab="users">Comptes & accès</button>
+  <div class="adm">
+    <header class="adm-head">
+      <div>
+        <h1>Administration</h1>
+        <p id="adm-sub">Vérification de l'accès…</p>
       </div>
-      <div id="adm-list"></div>
-    </div>
-  </section>
+      <div class="adm-head-acts" id="adm-head-acts" hidden>
+        <button type="button" class="ab ghost" id="adm-notif" title="Recevoir une alerte du navigateur quand un reçu arrive (page ouverte)">🔔 Alertes</button>
+        <button type="button" class="ab ghost" id="adm-refresh">↻ Actualiser</button>
+      </div>
+    </header>
 
-  <dialog id="rc-dlg" class="rc-dlg">
-    <div class="rc-head"><b id="rc-title">Reçu</b><span><a id="rc-open" target="_blank" rel="noopener">Ouvrir dans un onglet ↗</a><button type="button" id="rc-close" aria-label="Fermer">✕</button></span></div>
-    <div class="rc-body" id="rc-body"></div>
-  </dialog>
+    <div id="adm-mig" hidden></div>
+
+    <nav class="adm-tabs" id="adm-tabs" hidden aria-label="Sections">
+      <button type="button" data-tab="stats">Tableau de bord</button>
+      <button type="button" data-tab="pending">Paiements en attente <span class="n" data-n="pending"></span></button>
+      <button type="button" data-tab="done">Traités <span class="n" data-n="done"></span></button>
+      <button type="button" data-tab="users">Comptes &amp; accès <span class="n" data-n="users"></span></button>
+      <button type="button" data-tab="content">Contenu</button>
+      <button type="button" data-tab="log">Journal</button>
+    </nav>
+    <div id="adm-view"></div>
+  </div>
+
+  <dialog id="adm-dlg" class="adm-dlg"><form method="dialog" id="adm-dlg-f"></form></dialog>
+  <textarea id="adm-sql" hidden readonly set:text={migration}></textarea>
 
   <style is:global>
-    .adm-tabs { display: inline-flex; gap: 6px; background: var(--bg-soft); padding: 5px; border-radius: 12px; margin-bottom: 18px; }
-    .adm-tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--text-2); cursor: pointer; }
-    .adm-tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow-sm); }
-    .adm-row { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 12px; display: grid; gap: 6px; }
-    .adm-row .top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; font-weight: 700; }
-    .adm-row .ref { font-family: var(--font-mono); background: var(--grad-soft); padding: 2px 8px; border-radius: 6px; }
-    .adm-row .meta { color: var(--text-2); font-size: 14px; }
-    .adm-row .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-    .adm-row button { border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 8px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-    .adm-row button.ok { background: var(--green); color: #fff; border: 0; }
-    .adm-row button.no { color: var(--red); }
-    .adm-row button[disabled] { opacity: .5; cursor: not-allowed; }
-    .adm-row .warn { color: var(--amber); }
-    .adm-tabs { flex-wrap: wrap; }
-    #adm-badge:not(:empty) { background: var(--red); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; margin-left: 4px; }
-    .kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-bottom: 18px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
-    .kpi b { display: block; font-size: 26px; letter-spacing: -.02em; }
-    .kpi span { color: var(--text-3); font-size: 13px; font-weight: 600; }
-    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-    .panel h3 { margin: 0 0 12px; font-size: 16px; }
-    .bars { display: flex; align-items: flex-end; gap: 8px; height: 170px; }
-    .bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
-    .bars i { display: block; width: 100%; max-width: 40px; background: var(--grad); border-radius: 6px 6px 0 0; min-height: 2px; }
-    .bars small { font-size: 11px; color: var(--text-3); }
-    .bars em { font-style: normal; font-size: 10.5px; color: var(--text-2); font-weight: 700; }
-    .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .tbl td, .tbl th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
-    .tbl th { font-size: 12px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
-    .tbl button, .grant button, .usr-search button { border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .usr-search { display: flex; gap: 8px; margin-bottom: 14px; }
-    .usr-search input, .grant select, .grant input { border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; }
-    .usr-search input { flex: 1; }
-    .grant { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-    .grant button.ok { background: var(--green); color: #fff; border: 0; }
+    .adm { max-width: 1440px; margin: 0 auto; padding: 28px 24px 80px; }
+    .adm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+    .adm-head h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+    .adm-head p { margin: 4px 0 0; color: var(--text-2); font-size: 14.5px; }
+    .adm-head-acts { display: flex; gap: 8px; }
+    .adm-head-acts[hidden] { display: none; }
+
+    .ab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: 9px; padding: 7px 13px;
+      font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; background: var(--accent); color: #fff; text-decoration: none; }
+    .ab.ghost { background: var(--card); color: var(--text); border-color: var(--border-strong); }
+    .ab.ghost:hover { background: var(--bg-soft); }
+    .ab.ok { background: var(--ok); color: #fff; }
+    [data-theme="dark"] .ab.ok { color: #04291d; }
+    [data-theme="dark"] .adm-tabs .n.hot { color: #fff; }
+    .ab.no { background: var(--card); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+    .ab.no:hover { background: var(--bad-soft); }
+    .ab.sm { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+    .ab[disabled] { opacity: .45; cursor: not-allowed; }
+    .ab.on { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line); }
+
+    .adm-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 18px; overflow-x: auto; scrollbar-width: none; }
+    .adm-tabs[hidden] { display: none; }
+    .adm-tabs button { border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 650; color: var(--text-2); padding: 10px 14px 12px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+    .adm-tabs button:hover { color: var(--text); }
+    .adm-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+    .adm-tabs .n:empty { display: none; }
+    .adm-tabs .n { font-size: 12px; font-weight: 750; color: var(--text-3); }
+    .adm-tabs .n.hot { color: #fff; background: var(--bad); border-radius: 999px; padding: 1px 8px; }
+
+    .adm-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .adm-bar input[type=search], .adm-bar select, .adm-f input, .adm-f select, .adm-f textarea {
+      border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 9px; padding: 7px 11px; font: inherit; font-size: 14px; }
+    .adm-bar input[type=search] { flex: 1 1 260px; min-width: 200px; }
+    .adm-bar .sp { flex: 1; }
+    .adm-bar .cnt { color: var(--text-3); font-size: 13px; font-weight: 600; }
+
+    .adm-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+    .adm-split.has-panel { grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); }
+    .adm-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .adm-scroll { overflow-x: auto; }
+    .atbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .atbl th { text-align: left; font-size: 11.5px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em;
+      padding: 10px 12px; background: var(--bg-soft); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .atbl td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .atbl tbody tr:last-child td { border-bottom: 0; }
+    .atbl tbody tr.row { cursor: pointer; }
+    .atbl tbody tr.row:hover td { background: color-mix(in srgb, var(--bg-soft) 60%, transparent); }
+    .atbl tbody tr.sel td { background: var(--accent-soft) !important; }
+    .atbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .atbl .nw { white-space: nowrap; }
+    .atbl .sm { display: block; color: var(--text-3); font-size: 12px; }
+    .atbl .em { overflow-wrap: anywhere; color: var(--text-2); }
+    .atbl .only-split { display: none; }
+    .adm-split.has-panel .atbl .c-mail, .adm-split.has-panel .atbl .c-act { display: none; }
+    .adm-split.has-panel .atbl .only-split { display: block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .atbl .acts { display: flex; gap: 6px; justify-content: flex-end; }
+    .atbl td.empty { text-align: center; color: var(--text-3); padding: 36px 12px; }
+    .atbl tr.detail > td { background: var(--bg-soft); padding: 16px; }
+    .ref { font-family: var(--font-mono); font-size: 13px; font-weight: 700; background: var(--bg-soft); border: 1px solid var(--border); padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--bg-soft); color: var(--text-2); }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); }
+    .pill.bad { background: var(--bad-soft); color: var(--bad); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .pill.acc { background: var(--accent-soft); color: var(--accent-ink); }
+    .rc-btn { display: inline-flex; align-items: center; gap: 6px; }
     .muted { color: var(--text-3); font-size: 13px; }
-    .pay-card { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) auto; gap: 6px 22px; align-items: center; }
-    .pay-card .who b { display: block; font-size: 15px; }
-    .pay-card .who span { color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
-    .pay-card .what { color: var(--text-2); font-size: 14px; display: grid; gap: 4px; }
-    .pay-card .what b { color: var(--text); }
-    .pay-card .amt { font-size: 22px; font-weight: 800; letter-spacing: -.02em; text-align: right; white-space: nowrap; }
-    .pay-card .acts, .pay-card .full { grid-column: 1 / -1; }
-    .pay-card .acts { border-top: 1px solid var(--border); padding-top: 10px; }
-    @media (max-width: 720px) { .pay-card { grid-template-columns: 1fr auto; } .pay-card .what { grid-column: 1 / -1; grid-row: 2; } }
-    .rc-dlg { width: min(920px, 94vw); height: min(88vh, 1000px); padding: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
-    .rc-dlg[open] { display: flex; flex-direction: column; }
-    .rc-dlg::backdrop { background: rgba(10,15,30,.6); }
-    .rc-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
-    .rc-head span { display: flex; gap: 14px; align-items: center; font-size: 14px; }
-    .rc-head button { border: 0; background: var(--bg-soft); color: var(--text); width: 34px; height: 34px; border-radius: 9px; font-size: 16px; cursor: pointer; }
-    .rc-body { flex: 1; overflow: auto; display: flex; align-items: flex-start; justify-content: center; background: var(--bg-soft); }
-    .rc-body img { max-width: 100%; height: auto; display: block; margin: 12px auto; }
-    .rc-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-    .rc-body p { margin: 40px 20px; color: var(--text-2); }
+
+    .adm-panel { position: sticky; top: calc(var(--hdr-h, 64px) + 12px); background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      display: flex; flex-direction: column; max-height: calc(100vh - var(--hdr-h, 64px) - 24px); overflow: hidden; box-shadow: var(--shadow-card); }
+    .adm-panel .ph { display: flex; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--border); }
+    .adm-panel .ph b { display: block; font-size: 16px; }
+    .adm-panel .ph span { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+    .adm-panel .x { border: 0; background: var(--bg-soft); color: var(--text); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; flex: none; font-size: 15px; }
+    .adm-panel .pb { overflow: auto; flex: 1; }
+    .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px 16px; }
+    .facts div { display: grid; gap: 2px; }
+    .facts small { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+    .facts .big { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .facts .bigref { font-family: var(--font-mono); font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .facts .bigref button { border: 0; background: var(--bg-soft); color: var(--text-2); border-radius: 6px; font-size: 11px; padding: 3px 6px; cursor: pointer; font-family: inherit; }
+    .flags { list-style: none; margin: 0 16px 10px; padding: 0; display: grid; gap: 6px; }
+    .flags li { font-size: 13px; padding: 7px 10px; border-radius: 8px; display: flex; gap: 8px; line-height: 1.4; }
+    .flags li.warn { background: var(--warn-soft); color: var(--warn); font-weight: 650; }
+    .flags li.ok { background: var(--ok-soft); color: var(--ok); }
+    .flags li.info { background: var(--bg-soft); color: var(--text-2); }
+    .checks { margin: 0 16px 12px; display: grid; gap: 6px; font-size: 13.5px; }
+    .checks label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+    .checks input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--ok); }
+    .viewer { background: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); min-height: 260px; display: flex; flex-direction: column; }
+    .viewer .vbar { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; font-size: 12.5px; color: var(--text-3); }
+    .viewer img { max-width: 100%; display: block; margin: 0 auto 10px; cursor: zoom-in; }
+    .viewer img.zoom { max-width: none; cursor: zoom-out; }
+    .viewer .imgwrap { overflow: auto; max-height: 62vh; }
+    .viewer iframe { width: 100%; height: 62vh; border: 0; background: #fff; }
+    .viewer p { margin: 30px 16px; color: var(--text-2); font-size: 14px; text-align: center; }
+    .adm-panel .pf { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--card); }
+    .adm-panel .pf .ab { flex: 1; padding: 10px; font-size: 14px; }
+    .adm-panel .note { margin: 0 16px 12px; font-size: 13.5px; padding: 9px 11px; border-radius: 9px; background: var(--bg-soft); color: var(--text-2); }
+    .adm-scrim { display: none; }
+    @media (max-width: 1180px) {
+      .adm-split.has-panel { grid-template-columns: minmax(0, 1fr); }
+      .adm-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); max-height: none; border-radius: 0; z-index: 120; }
+      .adm-scrim { display: block; position: fixed; inset: 0; background: rgba(10, 15, 30, .45); z-index: 110; }
+    }
+
+    .kpis { display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 16px; }
+    @media (max-width: 1320px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; display: grid; gap: 4px; text-align: left; font: inherit; color: inherit; }
+    button.kpi { cursor: pointer; }
+    button.kpi:hover { border-color: var(--accent-line); }
+    .kpi small { color: var(--text-3); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .kpi b { font-size: 25px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .kpi span { color: var(--text-2); font-size: 13px; }
+    .kpi .up { color: var(--ok); font-weight: 700; }
+    .kpi .down { color: var(--bad); font-weight: 700; }
+    .kpi.alert { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn-soft) 55%, var(--card)); }
+    .grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); margin-bottom: 16px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; }
+    .grid2 .panel { margin: 0; }
+    .panel-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .panel-h h3 { margin: 0; font-size: 15.5px; }
+    .panel .atbl th { background: none; padding-left: 6px; padding-right: 6px; }
+    .panel .atbl td { padding-left: 6px; padding-right: 6px; }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; }
+    .bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; min-width: 0; }
+    .bars i { display: block; width: 100%; max-width: 34px; background: var(--accent); border-radius: 5px 5px 0 0; min-height: 2px; opacity: .85; }
+    .bars > div:last-child i { opacity: 1; }
+    .bars small { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+    .bars em { font-style: normal; font-size: 10.5px; color: var(--text-2); font-weight: 700; white-space: nowrap; }
+    .meter { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--bg-soft); vertical-align: middle; margin-right: 6px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--bad); }
+
+    .udet { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .udet section { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .udet h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+    .udet ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+    .udet li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .adm-f { display: grid; gap: 8px; }
+    .adm-f select, .adm-f input { width: 100%; min-width: 0; box-sizing: border-box; }
+    .adm-f .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .adm-dlg { width: min(520px, 94vw); padding: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
+    .adm-dlg::backdrop { background: rgba(10, 15, 30, .55); }
+    .adm-dlg form { padding: 20px 22px; display: grid; gap: 14px; }
+    .adm-dlg h2 { margin: 0; font-size: 19px; }
+    .adm-dlg .sum { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; background: var(--bg-soft); border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+    .adm-dlg .sum dt { color: var(--text-3); font-weight: 600; }
+    .adm-dlg .sum dd { margin: 0; font-weight: 700; }
+    .adm-dlg .sum dd.big { font-size: 20px; }
+    .adm-dlg .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .adm-dlg .presets button { border: 1px solid var(--border-strong); background: var(--card); color: var(--text-2); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+    .adm-dlg .presets button:hover { border-color: var(--accent); color: var(--accent); }
+    .adm-dlg textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid var(--border-strong); background: var(--card); color: var(--text); border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 14px; box-sizing: border-box; }
+    .adm-dlg .hint { font-size: 12.5px; color: var(--text-3); margin: 0; }
+    .adm-dlg .foot { display: flex; justify-content: flex-end; gap: 8px; }
+    .adm-dlg .foot .ab { padding: 9px 16px; font-size: 14px; }
+    .adm-dlg .err { color: var(--bad); font-size: 13px; margin: 0; }
+    .adm-dlg .err:empty { display: none; }
+
+    .adm-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 200; background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 11px;
+      font-size: 14px; font-weight: 600; box-shadow: 0 12px 32px rgba(0, 0, 0, .25); max-width: min(560px, 92vw); }
+    .adm-toast.bad { background: var(--bad); color: #fff; }
+
+    .mig { background: var(--card); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-left: 4px solid var(--warn); border-radius: 12px; padding: 16px 18px; margin-bottom: 18px; }
+    .mig h3 { margin: 0 0 6px; font-size: 16px; }
+    .mig p { margin: 0 0 8px; color: var(--text-2); font-size: 14px; }
+    .mig ol { margin: 0 0 12px; padding-left: 20px; font-size: 14px; display: grid; gap: 3px; }
+
+    @media (max-width: 760px) {
+      .adm { padding: 18px 14px 90px; }
+      .atbl.cards thead { display: none; }
+      .atbl.cards, .atbl.cards tbody, .atbl.cards tr, .atbl.cards td { display: block; }
+      .atbl.cards tr.row { padding: 10px 12px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+      .atbl.cards td { border: 0; padding: 2px 0; }
+      .atbl.cards td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); font-weight: 700; }
+      .atbl.cards td.wide { grid-column: 1 / -1; }
+      .atbl.cards .num { text-align: left; }
+      .atbl.cards .acts { justify-content: flex-start; }
+      .grid2 { grid-template-columns: 1fr; }
+      .facts .big { font-size: 19px; }
+    }
   </style>
 
   <script>
     import { sb, BASE } from '../../scripts/supabase-client.js';
-    import { el, da, fdate, PLAN_LABELS, PERIOD_LABELS, STATUS_LABELS } from '../../scripts/ui.js';
-    const sub = document.getElementById('adm-sub')!;
-    const list = document.getElementById('adm-list')!;
-    const tabs = document.getElementById('adm-tabs')!;
-    let tab = 'stats';
+    import { el, da, PLAN_LABELS, PERIOD_LABELS } from '../../scripts/ui.js';
 
-    async function load() {
-      if (tab === 'stats') return loadStats();
-      if (tab === 'users') return loadUsers();
-      list.textContent = 'Chargement…';
-      let q = sb.from('payment_requests').select('id, user_id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at, reviewed_at');
-      q = tab === 'pending' ? q.eq('status', 'pending').order('created_at', { ascending: true }) : q.neq('status', 'pending').order('reviewed_at', { ascending: false }).limit(50);
-      const { data: rows, error } = await q;
-      if (error) { console.error(error); list.textContent = 'Impossible de charger les paiements pour le moment. Réessayez dans un instant.'; return; }
-      const ids = [...new Set((rows || []).map((r) => r.user_id))];
-      const people: Record<string, any> = {};
+    type Row = Record<string, any>;
+    const PLANS: Record<string, string> = PLAN_LABELS as any;
+    const PERIODS: Record<string, string> = PERIOD_LABELS as any;
+    const $ = (id: string) => document.getElementById(id)!;
+    const view = $('adm-view');
+    const tabsNav = $('adm-tabs');
+    const TABS = ['stats', 'pending', 'done', 'users', 'content', 'log'];
+    let tab = 'stats';
+    let me = '';
+
+    /* ---------- petits utilitaires ---------- */
+    const fd = (s: string) => s ? new Date(s).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+    const ft = (s: string) => s ? new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const fdl = (s: string) => s ? new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+    const plan = (p: string) => PLANS[p] || p;
+    const daysLeft = (s: string) => Math.ceil((new Date(s).getTime() - Date.now()) / 864e5);
+    function ago(s: string) {
+      if (!s) return 'jamais';
+      const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+      if (m < 2) return 'à l\'instant';
+      if (m < 60) return `il y a ${m} min`;
+      const h = Math.round(m / 60); if (h < 24) return `il y a ${h} h`;
+      const d = Math.round(h / 24); if (d < 31) return `il y a ${d} j`;
+      return fd(s);
+    }
+    function toast(msg: string, bad = false) {
+      const t = el('div', { class: 'adm-toast' + (bad ? ' bad' : ''), role: 'status' }, msg);
+      document.body.append(t);
+      setTimeout(() => t.remove(), bad ? 6000 : 3500);
+    }
+    function debounce(fn: (...a: any[]) => void, ms = 250) { let t: any; return (...a: any[]) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+    function sel(opts: [string, string][], value = '') {
+      const s = el('select', {}, opts.map(([v, l]) => el('option', { value: v }, l))) as HTMLSelectElement;
+      s.value = value; return s;
+    }
+    function copy(text: string, label = 'Copié') { navigator.clipboard?.writeText(text).then(() => toast(label), () => toast('Copie impossible', true)); }
+    const missingFn = (e: any) => !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message || ''));
+    const missingCol = (e: any) => !!e && (e.code === '42703' || /column .* does not exist/i.test(e.message || ''));
+
+    /* ---------- export CSV (séparateur « ; » + BOM : s'ouvre directement dans Excel) ---------- */
+    function csv(name: string, cols: [string, (r: Row) => any][], rows: Row[]) {
+      const q = (v: any) => { const s = v == null ? '' : String(v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const lines = [cols.map((c) => q(c[0])).join(';'), ...rows.map((r) => cols.map((c) => q(c[1](r))).join(';'))];
+      const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: `microclinic-${name}-${new Date().toISOString().slice(0, 10)}.csv` }) as HTMLAnchorElement;
+      document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+    const csvBtn = (fn: () => void) => el('button', { type: 'button', class: 'ab ghost sm', onclick: fn }, '⇩ Exporter CSV');
+
+    /* ---------- boîte de confirmation ---------- */
+    const dlg = $('adm-dlg') as HTMLDialogElement;
+    const dlgF = $('adm-dlg-f') as HTMLFormElement;
+    type AskOpts = { title: string; summary?: [string, any, string?][]; text?: string; checks?: { label: string; checked?: boolean }[];
+      reason?: { presets: string[]; hint: string; value?: string }; ok: string; tone?: 'ok' | 'no' | 'acc'; run: (note: string) => Promise<string | null> };
+    function ask(o: AskOpts): Promise<boolean> {
+      return new Promise((resolve) => {
+        dlgF.textContent = '';
+        const err = el('p', { class: 'err', role: 'alert' });
+        const boxes = (o.checks || []).map((c) => el('input', { type: 'checkbox', checked: !!c.checked }) as HTMLInputElement);
+        const ta = o.reason ? el('textarea', { maxlength: 500, required: true, placeholder: 'Motif du refus…' }) as HTMLTextAreaElement : null;
+        if (ta && o.reason?.value) ta.value = o.reason.value;
+        const okBtn = el('button', { type: 'button', class: 'ab ' + (o.tone || 'acc') }, o.ok) as HTMLButtonElement;
+        const cancel = el('button', { type: 'button', class: 'ab ghost' }, 'Annuler');
+        const sync = () => { okBtn.disabled = boxes.some((b) => !b.checked) || (!!ta && !ta.value.trim()); };
+        boxes.forEach((b) => b.addEventListener('change', sync)); ta?.addEventListener('input', sync); sync();
+        dlgF.append(el('div', { style: 'display:contents' },
+          el('h2', {}, o.title),
+          o.summary ? el('dl', { class: 'sum' }, o.summary.flatMap(([k, v, c]) => [el('dt', {}, k), el('dd', { class: c || '' }, v)])) : null,
+          o.text ? el('p', { class: 'hint', style: 'font-size:14px;color:var(--text-2)' }, o.text) : null,
+          boxes.length ? el('div', { class: 'checks', style: 'margin:0' }, (o.checks || []).map((c, i) => el('label', {}, boxes[i], el('span', {}, c.label)))) : null,
+          ta ? el('div', { style: 'display:grid;gap:8px' },
+            el('div', { class: 'presets' }, o.reason!.presets.map((p) => el('button', { type: 'button', onclick: () => { ta.value = p; sync(); ta.focus(); } }, p))),
+            ta, el('p', { class: 'hint' }, o.reason!.hint)) : null,
+          err,
+          el('div', { class: 'foot' }, cancel, okBtn),
+        ));
+        let done = false;
+        const finish = (v: boolean) => { if (done) return; done = true; dlg.close(); resolve(v); };
+        cancel.addEventListener('click', () => finish(false));
+        dlg.onclose = () => finish(false);
+        okBtn.addEventListener('click', async () => {
+          okBtn.disabled = true; const label = okBtn.textContent; okBtn.textContent = '…'; err.textContent = '';
+          const e = await o.run(ta ? ta.value.trim() : '');
+          okBtn.textContent = label;
+          if (e) { err.textContent = e; okBtn.disabled = false; return; }
+          finish(true);
+        });
+        dlg.showModal();
+        (ta || okBtn).focus();
+      });
+    }
+
+    /* ---------- migration manquante ---------- */
+    let migShown = false;
+    function showMigration() {
+      if (migShown) return; migShown = true;
+      const box = $('adm-mig'); box.hidden = false;
+      box.append(el('div', { class: 'mig' },
+        el('h3', {}, 'Une mise à jour de la base de données est nécessaire'),
+        el('p', {}, 'Le tableau de bord, les comptes, le contenu et le journal utilisent des fonctions qui ne sont pas encore installées dans Supabase. Les paiements fonctionnent déjà.'),
+        el('ol', {},
+          el('li', {}, 'Cliquez sur « Copier le SQL » ci-dessous.'),
+          el('li', {}, 'Ouvrez Supabase → votre projet → SQL Editor → New query.'),
+          el('li', {}, 'Collez (Ctrl+V), puis cliquez sur Run. Attendez « Success. No rows returned ».'),
+          el('li', {}, 'Revenez ici et cliquez sur « Actualiser ».')),
+        el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          el('button', { type: 'button', class: 'ab', onclick: () => copy(($('adm-sql') as HTMLTextAreaElement).value, 'SQL copié : collez-le dans Supabase → SQL Editor') }, 'Copier le SQL (migrations 04 + 05)'),
+          el('a', { class: 'ab ghost', href: 'https://supabase.com/dashboard/project/zgzsfavsphyslorcfbhh/sql/new', target: '_blank', rel: 'noopener' }, 'Ouvrir le SQL Editor ↗')),
+        el('p', { class: 'muted', style: 'margin:10px 0 0' }, 'Sans danger si exécuté plusieurs fois. Aucune donnée existante n\'est supprimée.')));
+    }
+    function migNeeded(box: HTMLElement) {
+      showMigration();
+      box.textContent = '';
+      box.append(el('div', { class: 'panel muted' }, 'Cette section sera disponible après la mise à jour ci-dessus.'));
+    }
+
+    /* ---------- compteurs des onglets + alertes ---------- */
+    let lastReceipts = -1;
+    async function counts() {
+      const head = { count: 'exact' as const, head: true };
+      const [p, pr, d] = await Promise.all([
+        sb.from('payment_requests').select('id', head).eq('status', 'pending'),
+        sb.from('payment_requests').select('id', head).eq('status', 'pending').not('receipt_path', 'is', null),
+        sb.from('payment_requests').select('id', head).neq('status', 'pending'),
+      ]);
+      setCount('pending', p.count, (pr.count || 0) > 0);
+      setCount('done', d.count);
+      const n = pr.count || 0;
+      document.title = (n ? `(${n}) ` : '') + 'Administration · MicroClinic';
+      if (lastReceipts >= 0 && n > lastReceipts && notifOn()) {
+        try { new Notification('Nouveau reçu à vérifier', { body: `${n} reçu${n > 1 ? 's' : ''} en attente de validation`, tag: 'mc-receipt' }); } catch (e) {}
+        if (tab === 'pending') loadPayments(true);
+      }
+      lastReceipts = n;
+    }
+    function setCount(k: string, n: number | null | undefined, hot = false) {
+      const s = tabsNav.querySelector<HTMLElement>(`[data-n="${k}"]`); if (!s) return;
+      s.textContent = n == null ? '' : `(${n})`;
+      s.classList.toggle('hot', hot && !!n);
+      if (hot && n) s.textContent = String(n);
+    }
+    const notifOn = () => 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('mc_adm_notif') === '1';
+    function paintNotif() { $('adm-notif').classList.toggle('on', notifOn()); $('adm-notif').textContent = notifOn() ? '🔔 Alertes activées' : '🔔 Alertes'; }
+    $('adm-notif').addEventListener('click', async () => {
+      if (!('Notification' in window)) { toast('Ce navigateur ne gère pas les notifications.', true); return; }
+      if (notifOn()) { localStorage.setItem('mc_adm_notif', '0'); paintNotif(); return; }
+      const p = await Notification.requestPermission();
+      if (p === 'granted') { localStorage.setItem('mc_adm_notif', '1'); toast('Vous serez alerté ici dès qu\'un reçu arrive (tant que cette page est ouverte).'); }
+      else toast('Notifications refusées par le navigateur.', true);
+      paintNotif();
+    });
+
+    /* =====================================================================
+       PAIEMENTS
+       ===================================================================== */
+    const P: { rows: Row[]; people: Record<string, Row>; sel: string | null; f: Record<string, string>; checks: Record<string, boolean[]> } =
+      { rows: [], people: {}, sel: null, f: { q: '', plan: '', date: '', status: '' }, checks: {} };
+    type Info = { kind: 'pdf' | 'img' | 'other'; url?: string; size?: number; pages?: number; text?: number; ref?: boolean; amt?: boolean; w?: number; h?: number; hash?: string; error?: string; flags: { lvl: 'warn' | 'ok' | 'info'; t: string }[] };
+    const infos = new Map<string, Promise<Info>>();
+    const ready = new Map<string, Info>();
+    const hashes = new Map<string, string>(); // empreinte du fichier -> id de la demande
+
+    const nameOf = (r: Row) => P.people[r.user_id]?.full_name || '';
+    const mailOf = (r: Row) => r.email || P.people[r.user_id]?.email || '';
+
+    async function loadPayments(keepSel = false) {
+      const pending = tab === 'pending';
+      if (!keepSel) P.sel = null;
+      const cols = 'id, user_id, plan, period, amount_da, reference, status, receipt_path, admin_note, created_at, reviewed_at';
+      const q = (c: string) => {
+        let x = sb.from('payment_requests').select(c);
+        return pending ? x.eq('status', 'pending').order('created_at', { ascending: false }) : x.neq('status', 'pending').order('reviewed_at', { ascending: false }).limit(1000);
+      };
+      let res: any = await q(cols + ', email');
+      if (res.error && missingCol(res.error)) { showMigration(); res = await q(cols); }
+      if (res.error) { console.error(res.error); view.textContent = ''; view.append(el('div', { class: 'panel' }, 'Impossible de charger les paiements. Réessayez dans un instant.')); return; }
+      P.rows = res.data || [];
+      const ids = [...new Set(P.rows.map((r) => r.user_id))];
       if (ids.length) {
         const { data: profs } = await sb.from('profiles').select('id, email, full_name').in('id', ids);
-        (profs || []).forEach((p) => (people[p.id] = p));
+        (profs || []).forEach((p: Row) => (P.people[p.id] = p));
       }
-      list.textContent = '';
-      if (!rows || !rows.length) { list.append(el('p', { class: 'mk-sub' }, tab === 'pending' ? 'Aucune demande en attente.' : 'Aucune demande traitée.')); return; }
-      for (const r of rows) {
-        const p = people[r.user_id] || {};
-        const acts = el('div', { class: 'acts' });
-        if (r.receipt_path) acts.append(el('button', { type: 'button', onclick: () => viewReceipt(r.receipt_path, r.reference) }, 'Voir le reçu'));
-        if (r.status === 'pending') {
-          acts.append(
-            el('button', { type: 'button', class: 'ok', disabled: !r.receipt_path, onclick: (e: Event) => approve(r, e.currentTarget as HTMLButtonElement) }, '✓ Valider'),
-            el('button', { type: 'button', class: 'no', onclick: () => reject(r) }, 'Refuser'),
-          );
-        }
-        list.append(el('div', { class: 'adm-row pay-card' },
-          el('div', { class: 'who' }, el('b', {}, p.full_name || '—'), el('span', {}, p.email || r.email || r.user_id)),
-          el('div', { class: 'what' },
-            el('div', {}, el('b', {}, `${PLAN_LABELS[r.plan] || r.plan}`), ` · ${PERIOD_LABELS[r.period] || r.period}`),
-            el('div', {}, `Demandé le ${fdate(r.created_at)} · réf. `, el('span', { class: 'ref' }, r.reference))),
-          el('div', { class: 'amt' }, da(r.amount_da)),
-          r.status === 'pending' && !r.receipt_path ? el('div', { class: 'meta warn full' }, 'Reçu pas encore envoyé.') : null,
-          r.status !== 'pending' ? el('div', { class: 'meta full' }, STATUS_LABELS[r.status] + (r.reviewed_at ? ' le ' + fdate(r.reviewed_at) : '') + (r.admin_note ? ' — ' + r.admin_note : '')) : null,
-          acts,
-        ));
-      }
+      renderPayments();
+      if (pending) P.rows.filter((r) => r.receipt_path).forEach((r) => analyse(r).then(() => { paintRows(); if (P.sel === r.id) paintPanel(); }));
     }
 
-    async function loadStats() {
-      list.textContent = 'Chargement…';
-      const { data: st, error } = await sb.rpc('admin_stats');
-      if (error || !st) { console.error(error); list.textContent = 'Impossible de charger les statistiques pour le moment. Réessayez dans un instant.'; return; }
-      const badge = document.getElementById('adm-badge')!;
-      badge.textContent = st.pending_with_receipt ? String(st.pending_with_receipt) : '';
-      list.textContent = '';
-      const kpi = (v: any, l: string) => el('div', { class: 'kpi' }, el('b', {}, v), el('span', {}, l));
-      list.append(el('div', { class: 'kpis' },
-        kpi(st.subscribers, 'abonnés actifs'),
-        kpi(da(st.revenue_month), 'encaissé ce mois-ci'),
-        kpi(da(st.revenue_total), 'encaissé au total'),
-        kpi(st.pending_with_receipt + ' / ' + st.pending, 'reçus à vérifier / demandes en attente'),
-        kpi(st.users, 'comptes créés'),
-        kpi('+' + st.users_30d, 'nouveaux comptes (30 j)'),
-      ));
-      const plans = Object.entries(st.by_plan || {});
-      list.append(el('div', { class: 'panel' }, el('h3', {}, 'Abonnés par formule'),
-        plans.length ? el('div', { class: 'kpis', style: 'margin:0' }, plans.map(([k, v]) => kpi(v, PLAN_LABELS[k] || k))) : el('p', { class: 'muted' }, 'Aucun abonné actif pour l\'instant.')));
-      const max = Math.max(1, ...st.revenue_by_month.map((m: any) => m.da));
-      const months = st.revenue_by_month.map((m: any) => {
-        const d = new Date(m.m + '-01T00:00:00');
-        return el('div', { title: da(m.da) },
-          el('em', {}, m.da ? Math.round(m.da / 1000) + 'k' : ''),
-          el('i', { style: `height:${Math.round(m.da / max * 130)}px` }),
-          el('small', {}, d.toLocaleDateString('fr-FR', { month: 'short' })));
+    let tbody: HTMLElement, cntEl: HTMLElement, split: HTMLElement, panelBox: HTMLElement;
+    function renderPayments() {
+      const pending = tab === 'pending';
+      view.textContent = '';
+      const search = el('input', { type: 'search', placeholder: 'E-mail, nom ou référence (MC-…)', value: P.f.q, 'aria-label': 'Rechercher' }) as HTMLInputElement;
+      const planS = sel([['', 'Toutes les formules'], ...Object.entries(PLANS)] as any, P.f.plan);
+      const dateS = sel([['', 'Toutes les dates'], ['today', 'Aujourd\'hui'], ['7', '7 derniers jours'], ['30', '30 derniers jours'], ['month', 'Ce mois-ci'], ['prev', 'Mois dernier']], P.f.date);
+      const stS = pending
+        ? sel([['', 'Tous les statuts'], ['receipt', 'Reçu envoyé'], ['noreceipt', 'Reçu manquant'], ['flag', 'Reçu à risque ⚠']], P.f.status)
+        : sel([['', 'Validés et refusés'], ['approved', 'Validés'], ['rejected', 'Refusés']], P.f.status);
+      const upd = () => { P.f = { q: search.value.trim(), plan: planS.value, date: dateS.value, status: stS.value }; paintRows(); };
+      search.addEventListener('input', debounce(upd, 150));
+      [planS, dateS, stS].forEach((s) => s.addEventListener('change', upd));
+      cntEl = el('span', { class: 'cnt' });
+      view.append(el('div', { class: 'adm-bar' }, search, planS, dateS, stS, cntEl, el('span', { class: 'sp' }),
+        csvBtn(() => csv(pending ? 'paiements-en-attente' : 'paiements-traites', [
+          ['Date demande', (r) => fd(r.created_at) + ' ' + ft(r.created_at)], ['Nom', nameOf], ['E-mail', mailOf], ['Formule', (r) => plan(r.plan)],
+          ['Durée', (r) => PERIODS[r.period] || r.period], ['Montant (DA)', (r) => r.amount_da], ['Référence', (r) => r.reference],
+          ['Reçu', (r) => r.receipt_path ? 'oui' : 'non'], ['Statut', (r) => ({ pending: 'En attente', approved: 'Validé', rejected: 'Refusé' } as any)[r.status]],
+          ['Traité le', (r) => r.reviewed_at ? fd(r.reviewed_at) + ' ' + ft(r.reviewed_at) : ''], ['Motif', (r) => r.admin_note || ''],
+        ], filtered()))));
+      const last = pending ? 'Actions' : 'Statut';
+      tbody = el('tbody');
+      split = el('div', { class: 'adm-split' });
+      panelBox = el('div');
+      split.append(el('div', { class: 'adm-card' }, el('div', { class: 'adm-scroll' },
+        el('table', { class: 'atbl cards' }, el('thead', {}, el('tr', {}, ['Date', 'Nom', 'E-mail', 'Formule', 'Montant', 'Référence', 'Reçu', last].map((h, i) => el('th', { class: ['', '', 'c-mail', '', 'num', '', '', 'c-act'][i] }, h)))), tbody))), panelBox);
+      view.append(split);
+      paintRows(); paintPanel();
+    }
+
+    function inDate(s: string, f: string) {
+      if (!f) return true;
+      const t = new Date(s).getTime(), now = new Date();
+      if (f === 'today') return new Date(s).toDateString() === now.toDateString();
+      if (f === '7' || f === '30') return Date.now() - t < +f * 864e5;
+      const m0 = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      if (f === 'month') return t >= m0;
+      if (f === 'prev') return t >= new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime() && t < m0;
+      return true;
+    }
+    function filtered() {
+      const q = P.f.q.toLowerCase().replace(/\s+/g, ' ');
+      return P.rows.filter((r) => {
+        if (q && ![nameOf(r), mailOf(r), r.reference].some((x) => (x || '').toLowerCase().includes(q))) return false;
+        if (P.f.plan && r.plan !== P.f.plan) return false;
+        if (!inDate(tab === 'pending' ? r.created_at : (r.reviewed_at || r.created_at), P.f.date)) return false;
+        const s = P.f.status;
+        if (s === 'receipt' && !r.receipt_path) return false;
+        if (s === 'noreceipt' && r.receipt_path) return false;
+        if (s === 'flag' && !(ready.get(r.id)?.flags.some((x) => x.lvl === 'warn'))) return false;
+        if ((s === 'approved' || s === 'rejected') && r.status !== s) return false;
+        return true;
       });
-      list.append(el('div', { class: 'panel' }, el('h3', {}, 'Revenus par mois (12 derniers mois)'), el('div', { class: 'bars' }, months)));
-      const exp = st.expiring || [];
-      list.append(el('div', { class: 'panel' }, el('h3', {}, 'Abonnements qui expirent dans les 10 jours'),
-        exp.length ? el('table', { class: 'tbl' },
-          el('tr', {}, el('th', {}, 'Compte'), el('th', {}, 'Formule'), el('th', {}, 'Fin'), el('th', {}, '')),
-          exp.map((x: any) => el('tr', {}, el('td', {}, x.email), el('td', {}, PLAN_LABELS[x.plan] || x.plan), el('td', {}, fdate(x.ends_at)),
-            el('td', {}, el('a', { href: 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre abonnement MicroClinic expire bientôt') }, 'Relancer par e-mail'))))
-        ) : el('p', { class: 'muted' }, 'Aucun abonnement n\'expire bientôt.')));
     }
+    function warnCount(id: string) { return ready.get(id)?.flags.filter((x) => x.lvl === 'warn').length || 0; }
 
-    async function loadUsers(q = '') {
-      list.textContent = '';
-      const input = el('input', { type: 'search', placeholder: 'Rechercher un e-mail…', value: q }) as HTMLInputElement;
-      const go = () => loadUsers(input.value.trim());
-      input.addEventListener('keydown', (e: KeyboardEvent) => { if (e.key === 'Enter') go(); });
-      list.append(el('div', { class: 'usr-search' }, input, el('button', { type: 'button', onclick: go }, 'Rechercher')));
-      const out = el('div', {}, 'Chargement…');
-      list.append(out);
-      const { data: users, error } = await sb.rpc('admin_find_users', { q });
-      if (error) { console.error(error); out.textContent = 'Impossible de charger les comptes pour le moment. Réessayez dans un instant.'; return; }
-      out.textContent = '';
-      if (!users.length) { out.append(el('p', { class: 'muted' }, 'Aucun compte trouvé.')); return; }
-      for (const u of users) out.append(userCard(u));
-    }
-
-    function userCard(u: any) {
-      const subs = el('div', { class: 'muted' }, 'Abonnements : chargement…');
-      const plan = el('select', {}, Object.entries(PLAN_LABELS).map(([k, v]) => el('option', { value: k }, v))) as HTMLSelectElement;
-      plan.value = 'pack';
-      const days = el('select', {}, [[7, '7 jours (essai)'], [30, '1 mois'], [90, '3 mois'], [183, '6 mois'], [365, '1 an']].map(([d, l]) => el('option', { value: d }, l))) as HTMLSelectElement;
-      days.value = '30';
-      const note = el('input', { type: 'text', placeholder: 'Note (ex. paiement en espèces)', maxlength: 300 }) as HTMLInputElement;
-      async function refresh() {
-        const { data } = await sb.rpc('admin_user_subscriptions', { uid: u.id });
-        subs.textContent = '';
-        const rows = (data || []).filter((s: any) => s.status === 'active' && new Date(s.ends_at) > new Date());
-        if (!rows.length) { subs.append('Aucun abonnement actif.'); return; }
-        subs.append(el('table', { class: 'tbl' }, rows.map((s: any) => el('tr', {},
-          el('td', {}, PLAN_LABELS[s.plan] || s.plan), el('td', {}, 'jusqu\'au ' + fdate(s.ends_at)),
-          el('td', {}, el('button', { type: 'button', onclick: async () => {
-            if (!confirm('Retirer cet accès (' + (PLAN_LABELS[s.plan] || s.plan) + ') ?')) return;
-            const { error } = await sb.rpc('admin_revoke', { sub: s.id });
-            if (error) alert(error.message); else refresh();
-          } }, 'Retirer'))))));
+    function paintRows() {
+      if (!tbody) return;
+      const rows = filtered();
+      cntEl.textContent = `${rows.length} demande${rows.length > 1 ? 's' : ''}` + (rows.length !== P.rows.length ? ` sur ${P.rows.length}` : '');
+      tbody.textContent = '';
+      if (!rows.length) {
+        tbody.append(el('tr', {}, el('td', { colspan: 8, class: 'empty' }, P.rows.length ? 'Aucune demande ne correspond à ces filtres.' : (tab === 'pending' ? 'Aucune demande en attente. 🎉' : 'Aucune demande traitée pour l\'instant.'))));
+        return;
       }
-      refresh();
-      return el('div', { class: 'adm-row' },
-        el('div', { class: 'top' }, el('span', {}, u.email), el('span', { class: 'muted' }, 'inscrit le ' + fdate(u.created_at) + ' · ' + u.devices + ' appareil' + (u.devices > 1 ? 's' : ''))),
-        subs,
-        el('div', { class: 'grant' }, plan, days, note,
-          el('button', { type: 'button', class: 'ok', onclick: async (e: Event) => {
-            const b = e.currentTarget as HTMLButtonElement;
-            if (!confirm(`Accorder ${PLAN_LABELS[plan.value]} pour ${days.options[days.selectedIndex].text} à ${u.email} ?`)) return;
-            b.disabled = true;
-            const { data, error } = await sb.rpc('admin_grant', { uid: u.id, p_plan: plan.value, p_days: +days.value, p_note: note.value || null });
-            b.disabled = false;
-            if (error) { alert(error.message); return; }
-            note.value = ''; refresh(); alert('Accès accordé jusqu\'au ' + fdate(data));
-          } }, '+ Accorder / prolonger'),
-          el('button', { type: 'button', onclick: async () => {
-            if (!confirm('Réinitialiser les appareils de ' + u.email + ' ? (il pourra se reconnecter sur 2 nouveaux appareils)')) return;
-            const { error } = await sb.rpc('admin_reset_devices', { uid: u.id });
-            if (error) alert(error.message); else { alert('Appareils réinitialisés.'); loadUsers(u.email); }
-          } }, 'Réinitialiser les appareils'),
-        ),
-      );
+      for (const r of rows) {
+        const w = warnCount(r.id), an = r.receipt_path && tab === 'pending' && !ready.has(r.id);
+        const rc = r.receipt_path
+          ? el('button', { type: 'button', class: 'ab ghost sm rc-btn', onclick: (e: Event) => { e.stopPropagation(); select(r.id); } },
+              /\.pdf$/i.test(r.receipt_path) ? 'PDF' : 'Image',
+              w ? el('span', { class: 'pill warn', title: ready.get(r.id)!.flags.filter((x) => x.lvl === 'warn').map((x) => x.t).join('\n') }, '⚠ ' + w) : null,
+              an ? el('span', { class: 'muted' }, '…') : null)
+          : el('span', { class: 'pill' }, 'Manquant');
+        let last: any;
+        if (r.status === 'pending') {
+          last = el('div', { class: 'acts' },
+            el('button', { type: 'button', class: 'ab ok sm', disabled: !r.receipt_path, title: r.receipt_path ? '' : 'Aucun reçu envoyé', onclick: (e: Event) => { e.stopPropagation(); approve(r); } }, '✓ Valider'),
+            el('button', { type: 'button', class: 'ab no sm', onclick: (e: Event) => { e.stopPropagation(); reject(r); } }, 'Refuser'));
+        } else {
+          last = el('div', {}, el('span', { class: 'pill ' + (r.status === 'approved' ? 'ok' : 'bad') }, r.status === 'approved' ? 'Validé' : 'Refusé'),
+            el('span', { class: 'sm', title: r.admin_note || '' }, fd(r.reviewed_at) + (r.admin_note ? ' · ' + (r.admin_note.length > 38 ? r.admin_note.slice(0, 36) + '…' : r.admin_note) : '')));
+        }
+        tbody.append(el('tr', { class: 'row' + (P.sel === r.id ? ' sel' : ''), onclick: () => select(r.id) },
+          el('td', { 'data-l': 'Date', class: 'nw' }, fd(r.created_at), el('span', { class: 'sm' }, ft(r.created_at))),
+          el('td', { 'data-l': 'Nom' }, nameOf(r) || el('span', { class: 'muted' }, '—'), el('span', { class: 'sm em only-split' }, mailOf(r))),
+          el('td', { 'data-l': 'E-mail', class: 'em wide c-mail' }, mailOf(r) || '—'),
+          el('td', { 'data-l': 'Formule' }, plan(r.plan), el('span', { class: 'sm' }, PERIODS[r.period] || r.period)),
+          el('td', { 'data-l': 'Montant', class: 'num' }, el('b', {}, da(r.amount_da))),
+          el('td', { 'data-l': 'Référence' }, el('span', { class: 'ref' }, r.reference)),
+          el('td', { 'data-l': 'Reçu' }, rc),
+          el('td', { 'data-l': tab === 'pending' ? '' : 'Statut', class: 'wide c-act' }, last)));
+      }
     }
 
-    const dlg = document.getElementById('rc-dlg') as HTMLDialogElement;
-    const rcBody = document.getElementById('rc-body')!;
-    document.getElementById('rc-close')!.addEventListener('click', () => dlg.close());
-    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    dlg.addEventListener('close', () => { rcBody.textContent = ''; });
-    async function viewReceipt(path: string, ref = '') {
-      document.getElementById('rc-title')!.textContent = 'Reçu' + (ref ? ' · ' + ref : '');
-      const open = document.getElementById('rc-open') as HTMLAnchorElement;
-      open.hidden = true;
-      rcBody.textContent = '';
-      rcBody.append(el('p', {}, 'Chargement du reçu…'));
-      dlg.showModal();
-      const { data, error } = await sb.storage.from('receipts').createSignedUrl(path, 300);
-      rcBody.textContent = '';
-      if (error || !data) { rcBody.append(el('p', {}, 'Impossible d\'ouvrir le reçu. Réessayez dans un instant.')); return; }
-      open.href = data.signedUrl; open.hidden = false;
-      if (/\.pdf$/i.test(path)) rcBody.append(el('iframe', { src: data.signedUrl, title: 'Reçu' }));
-      else rcBody.append(el('img', { src: data.signedUrl, alt: 'Reçu de paiement' }));
-    }
-    async function approve(r: any, btn: HTMLButtonElement) {
-      if (!confirm(`Valider ${r.reference} (${da(r.amount_da)}) ?\nVérifiez que le montant et la référence correspondent au reçu.`)) return;
-      btn.disabled = true;
-      const { error } = await sb.rpc('approve_payment', { req: r.id });
-      if (error) { alert('Erreur : ' + error.message); btn.disabled = false; return; }
-      load();
-    }
-    async function reject(r: any) {
-      const note = prompt('Motif du refus (visible par l\'étudiant) :', 'Reçu illisible ou montant incorrect');
-      if (note === null) return;
-      const { error } = await sb.rpc('reject_payment', { req: r.id, note });
-      if (error) { alert('Erreur : ' + error.message); return; }
-      load();
+    function select(id: string | null) {
+      P.sel = id; paintRows(); paintPanel();
+      const r = P.rows.find((x) => x.id === id);
+      if (r?.receipt_path) analyse(r).then(() => { if (P.sel === id) { paintPanel(); paintRows(); } });
     }
 
-    tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
-      tab = b.dataset.tab!; tabs.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); load();
-    }));
+    function paintPanel() {
+      if (!panelBox) return;
+      panelBox.textContent = '';
+      const r = P.rows.find((x) => x.id === P.sel);
+      split.classList.toggle('has-panel', !!r);
+      if (!r) return;
+      const info = ready.get(r.id);
+      const ck = P.checks[r.id] || (P.checks[r.id] = [false, false]);
+      const box = (i: number, label: string) => {
+        const c = el('input', { type: 'checkbox', checked: ck[i] }) as HTMLInputElement;
+        c.addEventListener('change', () => { ck[i] = c.checked; });
+        return el('label', {}, c, el('span', {}, label));
+      };
+      const viewer = el('div', { class: 'viewer' });
+      if (!r.receipt_path) viewer.append(el('p', {}, 'L\'étudiant n\'a pas encore envoyé de reçu.'));
+      else if (!info) viewer.append(el('p', {}, 'Chargement du reçu…'));
+      else if (info.error || !info.url) viewer.append(el('p', {}, info.error || 'Impossible d\'ouvrir le reçu.'));
+      else {
+        viewer.append(el('div', { class: 'vbar' }, el('span', {}, (info.kind === 'pdf' ? `PDF · ${info.pages || '?'} page${(info.pages || 0) > 1 ? 's' : ''}` : `Image · ${info.w}×${info.h}`) + ` · ${Math.round((info.size || 0) / 1024)} Ko`),
+          el('a', { href: info.url, target: '_blank', rel: 'noopener' }, 'Ouvrir dans un onglet ↗')));
+        if (info.kind === 'pdf') viewer.append(el('iframe', { src: info.url + '#view=FitH', title: 'Reçu ' + r.reference }));
+        else {
+          const img = el('img', { src: info.url, alt: 'Reçu ' + r.reference, onclick: () => img.classList.toggle('zoom') });
+          viewer.append(el('div', { class: 'imgwrap' }, img));
+        }
+      }
+      const panel = el('aside', { class: 'adm-panel', 'aria-label': 'Détail de la demande' },
+        el('div', { class: 'ph' }, el('div', {}, el('b', {}, nameOf(r) || mailOf(r) || 'Compte'), el('span', {}, mailOf(r))),
+          el('button', { type: 'button', class: 'x', 'aria-label': 'Fermer', onclick: () => select(null) }, '✕')),
+        el('div', { class: 'pb' },
+          el('div', { class: 'facts' },
+            el('div', {}, el('small', {}, 'Montant attendu'), el('span', { class: 'big' }, da(r.amount_da))),
+            el('div', {}, el('small', {}, 'Référence'), el('span', { class: 'bigref' }, r.reference, el('button', { type: 'button', onclick: () => copy(r.reference) }, 'Copier'))),
+            el('div', {}, el('small', {}, 'Formule'), el('span', {}, plan(r.plan) + ' · ' + (PERIODS[r.period] || r.period))),
+            el('div', {}, el('small', {}, 'Demandé le'), el('span', {}, fd(r.created_at) + ' ' + ft(r.created_at)))),
+          info?.flags.length ? el('ul', { class: 'flags' }, info.flags.map((f) => el('li', { class: f.lvl }, el('span', {}, f.lvl === 'warn' ? '⚠' : f.lvl === 'ok' ? '✓' : 'ℹ'), el('span', {}, f.t)))) : null,
+          r.status === 'pending' && r.receipt_path ? el('div', { class: 'checks' }, box(0, `Le reçu montre bien ${da(r.amount_da)}`), box(1, `Le reçu montre la référence ${r.reference}`)) : null,
+          r.status !== 'pending' ? el('p', { class: 'note' }, (r.status === 'approved' ? '✓ Validé' : '✕ Refusé') + ' le ' + fd(r.reviewed_at) + ' ' + ft(r.reviewed_at) + (r.admin_note ? ' — Motif : ' + r.admin_note : '')) : null,
+          viewer),
+        r.status === 'pending' ? el('div', { class: 'pf' },
+          el('button', { type: 'button', class: 'ab no', onclick: () => reject(r) }, 'Refuser'),
+          el('button', { type: 'button', class: 'ab ok', disabled: !r.receipt_path, onclick: () => approve(r) }, '✓ Valider')) : null);
+      panelBox.append(el('div', { class: 'adm-scrim', onclick: () => select(null) }), panel);
+    }
+
+    function summary(r: Row): [string, any, string?][] {
+      return [['Compte', (nameOf(r) ? nameOf(r) + ' — ' : '') + mailOf(r)], ['Formule', plan(r.plan) + ' · ' + (PERIODS[r.period] || r.period)],
+        ['Montant', da(r.amount_da), 'big'], ['Référence', el('span', { class: 'ref' }, r.reference)]];
+    }
+    function nextAfter(r: Row) {
+      const list = filtered(); const i = list.findIndex((x) => x.id === r.id);
+      const rest = list.slice(i + 1).concat(list.slice(0, Math.max(i, 0)));
+      return rest.find((x) => x.id !== r.id && x.receipt_path)?.id || null;
+    }
+    async function approve(r: Row) {
+      const w = ready.get(r.id)?.flags.filter((f) => f.lvl === 'warn') || [];
+      const ck = P.checks[r.id] || [false, false];
+      const ok = await ask({
+        title: 'Valider ce paiement ?', summary: summary(r), tone: 'ok', ok: `Valider ${da(r.amount_da)}`,
+        text: (w.length ? `⚠ ${w.length} point${w.length > 1 ? 's' : ''} à vérifier sur ce reçu : ${w.map((f) => f.t).join(' · ')}. ` : '') +
+          'La validation active l\'accès immédiatement (ou prolonge l\'abonnement en cours) et envoie un e-mail de confirmation à l\'étudiant.',
+        checks: [{ label: `J'ai vu le montant de ${da(r.amount_da)} sur le reçu`, checked: ck[0] }, { label: `J'ai vu la référence ${r.reference} sur le reçu`, checked: ck[1] }],
+        run: async () => { const { error } = await sb.rpc('approve_payment', { req: r.id }); return error ? error.message : null; },
+      });
+      if (!ok) return;
+      toast(`✓ ${r.reference} validé : ${plan(r.plan)} activé pour ${mailOf(r) || 'l\'étudiant'}.`);
+      afterDecision(r);
+    }
+    async function reject(r: Row) {
+      const ok = await ask({
+        title: 'Refuser ce paiement ?', summary: summary(r), tone: 'no', ok: 'Refuser et prévenir l\'étudiant',
+        reason: {
+          presets: [`Le montant du reçu ne correspond pas (${da(r.amount_da)} attendus).`, `La référence ${r.reference} n'apparaît pas sur le reçu.`,
+            'Le fichier envoyé n\'est pas un reçu de paiement.', 'Le reçu est illisible : merci d\'envoyer une capture plus nette.', 'Le virement n\'a pas été reçu sur notre compte.'],
+          hint: 'Ce motif est envoyé à l\'étudiant par e-mail et affiché dans son compte. Il pourra envoyer un nouveau reçu.',
+        },
+        run: async (note) => { const { error } = await sb.rpc('reject_payment', { req: r.id, note }); return error ? error.message : null; },
+      });
+      if (!ok) return;
+      toast(`${r.reference} refusé. L'étudiant est prévenu.`);
+      afterDecision(r);
+    }
+    function afterDecision(r: Row) {
+      const next = tab === 'pending' ? nextAfter(r) : null;
+      P.rows = P.rows.filter((x) => x.id !== r.id);
+      P.sel = next; paintRows(); paintPanel();
+      if (next) select(next);
+      counts();
+    }
+
+    /* ---------- analyse automatique des reçus ---------- */
+    function latin1(b: Uint8Array) { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, Array.from(b.subarray(i, i + 8192))); return s; }
+    async function inflate(b: Uint8Array): Promise<string> {
+      if (!('DecompressionStream' in window)) return '';
+      const parts: Uint8Array[] = [];
+      try {
+        const reader = new Blob([b]).stream().pipeThrough(new (window as any).DecompressionStream('deflate')).getReader();
+        for (let n = 0; n < 4000; n++) { const { done, value } = await reader.read(); if (done) break; parts.push(value); }
+      } catch (e) { /* données en trop après le flux : on garde ce qui a été décompressé */ }
+      return parts.map(latin1).join('');
+    }
+    function pdfStrings(src: string) {
+      const out: string[] = [];
+      const re = /\((?:\\[\s\S]|[^\\)])*\)\s*(?:Tj|'|")|\[((?:\((?:\\[\s\S]|[^\\)])*\)|<[0-9A-Fa-f\s]*>|[^\]])*)\]\s*TJ|<([0-9A-Fa-f\s]+)>\s*Tj/g;
+      const lit = (s: string) => s.replace(/\\([nrtbf()\\]|[0-7]{1,3})/g, (_m, c) => /^[0-7]+$/.test(c) ? String.fromCharCode(parseInt(c, 8)) : ({ n: '\n', r: '', t: ' ', b: '', f: '' } as any)[c] ?? c);
+      const hex = (h: string) => { h = h.replace(/\s/g, ''); let s = ''; for (let i = 0; i + 1 < h.length; i += 2) { const c = parseInt(h.slice(i, i + 2), 16); s += c >= 32 && c < 127 ? String.fromCharCode(c) : ''; } return s; };
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(src)) && out.length < 20000) {
+        if (m[1] != null) { const inner = m[1]; let t = ''; inner.replace(/\(((?:\\[\s\S]|[^\\)])*)\)|<([0-9A-Fa-f\s]*)>/g, (_x, a, h) => { t += a != null ? lit(a) : hex(h); return ''; }); out.push(t); }
+        else if (m[2] != null) out.push(hex(m[2]));
+        else { const s = m[0]; out.push(lit(s.slice(1, s.lastIndexOf(')')))); }
+      }
+      return out.join(' ');
+    }
+    async function pdfInfo(buf: ArrayBuffer) {
+      const b = new Uint8Array(buf), raw = latin1(b);
+      const chunks: string[] = [];
+      const re = /stream\r?\n/g; let m: RegExpExecArray | null;
+      while ((m = re.exec(raw)) && chunks.length < 300) {
+        const start = m.index + m[0].length, end = raw.indexOf('endstream', start);
+        if (end < 0) break;
+        const dict = raw.slice(Math.max(0, m.index - 400), m.index);
+        if (/FlateDecode/.test(dict.slice(dict.lastIndexOf('<<')))) chunks.push(await inflate(b.subarray(start, end)));
+        re.lastIndex = end;
+      }
+      const all = raw + '\n' + chunks.join('\n');
+      let pages = 0;
+      for (const c of all.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)|\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)) pages = Math.max(pages, +(c[1] || c[2]));
+      if (!pages) pages = (all.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+      return { pages, text: pdfStrings(chunks.join('\n') + '\n' + raw) };
+    }
+    const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+    function analyse(r: Row): Promise<Info> {
+      if (infos.has(r.id)) return infos.get(r.id)!;
+      const p = (async (): Promise<Info> => {
+        const info: Info = { kind: /\.pdf$/i.test(r.receipt_path) ? 'pdf' : 'img', flags: [] };
+        const { data, error } = await sb.storage.from('receipts').createSignedUrl(r.receipt_path, 3600);
+        if (error || !data) return { ...info, error: 'Impossible d\'ouvrir le reçu (fichier introuvable ou lien expiré).', flags: [{ lvl: 'warn', t: 'Fichier du reçu introuvable dans le stockage' }] };
+        try {
+          const res = await fetch(data.signedUrl);
+          if (!res.ok) throw new Error(String(res.status));
+          const buf = await res.arrayBuffer();
+          info.size = buf.byteLength;
+          const type = res.headers.get('content-type') || '';
+          if (/pdf/.test(type) || latin1(new Uint8Array(buf.slice(0, 5))) === '%PDF-') info.kind = 'pdf';
+          info.url = URL.createObjectURL(new Blob([buf], { type: info.kind === 'pdf' ? 'application/pdf' : (type || 'image/jpeg') }));
+          try {
+            const h = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+            info.hash = Array.from(h.slice(0, 12), (x) => x.toString(16).padStart(2, '0')).join('');
+          } catch (e) {}
+          if (info.kind === 'pdf') {
+            const { pages, text } = await pdfInfo(buf);
+            info.pages = pages; info.text = text.replace(/\s+/g, ' ').trim().length;
+            const n = norm(text), code = norm(r.reference);
+            info.ref = n.includes(code) || n.includes(code.slice(2));
+            info.amt = n.includes(String(r.amount_da));
+            if (pages > 1) info.flags.push({ lvl: 'warn', t: `PDF de ${pages} pages : un reçu BaridiMob/CCP tient sur une seule page. Vérifiez qu'il ne s'agit pas d'un autre document.` });
+            if ((info.text || 0) > 2500) info.flags.push({ lvl: 'warn', t: `Beaucoup de texte (${info.text} caractères) : ressemble plus à un document qu'à un reçu.` });
+            if ((info.text || 0) >= 30) {
+              info.flags.push(info.ref ? { lvl: 'ok', t: `Référence ${r.reference} trouvée dans le PDF` } : { lvl: 'warn', t: `Référence ${r.reference} introuvable dans le texte du PDF` });
+              info.flags.push(info.amt ? { lvl: 'ok', t: `Montant ${da(r.amount_da)} trouvé dans le PDF` } : { lvl: 'warn', t: `Montant ${da(r.amount_da)} introuvable dans le texte du PDF` });
+            } else info.flags.push({ lvl: 'info', t: 'Texte du PDF non lisible automatiquement : vérifiez le montant et la référence à l\'œil.' });
+          } else {
+            try {
+              const bmp = await createImageBitmap(new Blob([buf]));
+              info.w = bmp.width; info.h = bmp.height; bmp.close?.();
+              if (Math.max(info.w, info.h) < 500) info.flags.push({ lvl: 'warn', t: `Image très petite (${info.w}×${info.h}) : probablement illisible.` });
+            } catch (e) { info.flags.push({ lvl: 'warn', t: 'Image illisible ou format non reconnu.' }); }
+            info.flags.push({ lvl: 'info', t: 'Image : vérifiez le montant et la référence à l\'œil.' });
+          }
+          if (info.hash) {
+            const other = hashes.get(info.hash);
+            if (other && other !== r.id) {
+              const o = P.rows.find((x) => x.id === other);
+              info.flags.unshift({ lvl: 'warn', t: `Même fichier que la demande ${o?.reference || 'précédente'}${o && o.user_id !== r.user_id ? ' d\'un autre compte (' + mailOf(o) + ')' : ''}.` });
+            } else hashes.set(info.hash, r.id);
+          }
+        } catch (e) {
+          info.error = 'Le reçu n\'a pas pu être téléchargé.';
+          info.url = data.signedUrl;
+        }
+        return info;
+      })();
+      infos.set(r.id, p);
+      p.then((i) => ready.set(r.id, i));
+      return p;
+    }
+
+    /* =====================================================================
+       TABLEAU DE BORD
+       ===================================================================== */
+    function bars(items: { l: string; v: number; t: string; s?: string }[]) {
+      const max = Math.max(1, ...items.map((i) => i.v));
+      return el('div', { class: 'bars' }, items.map((i) => el('div', { title: i.t }, el('em', {}, i.s ?? ''), el('i', { style: `height:${Math.round(i.v / max * 120)}px` }), el('small', {}, i.l))));
+    }
+    async function loadStats() {
+      view.textContent = 'Chargement…';
+      const { data: s, error } = await sb.rpc('admin_dashboard');
+      if (error || !s) { if (missingFn(error)) return migNeeded(view); console.error(error); view.textContent = 'Impossible de charger le tableau de bord. Réessayez dans un instant.'; return; }
+      setCount('users', s.users);
+      view.textContent = '';
+      const diff = s.revenue_prev ? Math.round((s.revenue_month - s.revenue_prev) / s.revenue_prev * 100) : null;
+      const conv = s.users ? (s.paid_ever / s.users * 100) : 0;
+      const conv30 = s.signups_30d ? (s.paid_30d_cohort / s.signups_30d * 100) : 0;
+      const plans = Object.entries(s.by_plan || {}).map(([k, v]) => `${plan(k)} ${v}`).join(' · ');
+      const exp = s.expiring || [];
+      const pct = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %';
+      const goTab = (t: string) => () => setTab(t);
+      view.append(el('div', { class: 'kpis' },
+        el('div', { class: 'kpi' }, el('small', {}, 'Revenus du mois'), el('b', {}, da(s.revenue_month)),
+          el('span', {}, diff == null ? `${s.payments_month} paiement${s.payments_month > 1 ? 's' : ''} validé${s.payments_month > 1 ? 's' : ''}` : el('span', {}, el('span', { class: diff >= 0 ? 'up' : 'down' }, (diff >= 0 ? '+' : '') + diff + ' %'), ` vs ${da(s.revenue_prev)} le mois dernier`))),
+        el('div', { class: 'kpi' }, el('small', {}, 'Abonnés actifs'), el('b', {}, s.subscribers), el('span', {}, plans || 'aucun pour l\'instant')),
+        el('div', { class: 'kpi' }, el('small', {}, 'Inscriptions · 30 j'), el('b', {}, '+' + s.signups_30d), el('span', {}, `dont +${s.signups_7d} cette semaine · ${s.users} au total`)),
+        el('div', { class: 'kpi' }, el('small', {}, 'Gratuit → payant'), el('b', {}, pct(conv)), el('span', {}, `${s.paid_ever} payants sur ${s.users} comptes · ${pct(conv30)} des inscrits du mois`)),
+        el('button', { type: 'button', class: 'kpi' + (exp.length ? ' alert' : ''), onclick: () => document.getElementById('exp')?.scrollIntoView({ behavior: 'smooth' }) },
+          el('small', {}, 'Fin sous 14 jours'), el('b', {}, exp.length), el('span', {}, exp.length ? 'à relancer ↓' : 'rien à relancer')),
+        el('button', { type: 'button', class: 'kpi' + (s.pending_with_receipt ? ' alert' : ''), onclick: goTab('pending') },
+          el('small', {}, 'Reçus à vérifier'), el('b', {}, s.pending_with_receipt), el('span', {}, `${s.pending} demande${s.pending > 1 ? 's' : ''} en attente au total →`)),
+      ));
+      view.append(el('div', { class: 'grid2' },
+        el('div', { class: 'panel' }, el('div', { class: 'panel-h' }, el('h3', {}, 'Revenus par mois'), el('span', { class: 'muted' }, 'Total : ' + da(s.revenue_total))),
+          bars(s.revenue_by_month.map((m: Row) => ({ l: new Date(m.m + '-01T00:00:00').toLocaleDateString('fr-FR', { month: 'short' }), v: m.da, t: da(m.da), s: m.da ? (m.da >= 1000 ? Math.round(m.da / 100) / 10 + 'k' : String(m.da)) : '' })))),
+        el('div', { class: 'panel' }, el('div', { class: 'panel-h' }, el('h3', {}, 'Inscriptions par semaine'), el('span', { class: 'muted' }, '12 dernières semaines')),
+          bars(s.signups_by_week.map((w: Row) => ({ l: new Date(w.w + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), v: w.n, t: `Semaine du ${fdl(w.w)} : ${w.n}`, s: w.n ? String(w.n) : '' }))))));
+      const site = location.origin + BASE.replace(/\/$/, '');
+      const remind = (x: Row) => 'mailto:' + x.email + '?subject=' + encodeURIComponent('Votre abonnement MicroClinic se termine bientôt') + '&body=' +
+        encodeURIComponent(`Bonjour${x.full_name ? ' ' + x.full_name : ''},\n\nVotre abonnement ${plan(x.plan)} se termine le ${fdl(x.ends_at)}.\nPour continuer vos révisions sans interruption, vous pouvez le renouveler ici : ${site}/abonnement/?plan=${x.plan}\n\nBonne révision,\nMicroClinic`);
+      view.append(el('div', { class: 'panel', id: 'exp' },
+        el('div', { class: 'panel-h' }, el('h3', {}, 'Abonnements qui se terminent dans les 14 jours'),
+          exp.length ? csvBtn(() => csv('fins-abonnement', [['Nom', (x) => x.full_name || ''], ['E-mail', (x) => x.email], ['Formule', (x) => plan(x.plan)], ['Fin', (x) => fd(x.ends_at)], ['Jours restants', (x) => daysLeft(x.ends_at)]], exp)) : null),
+        exp.length ? el('div', { class: 'adm-scroll' }, el('table', { class: 'atbl' },
+          el('thead', {}, el('tr', {}, ['Nom', 'E-mail', 'Formule', 'Fin', 'Reste', ''].map((h) => el('th', {}, h)))),
+          el('tbody', {}, exp.map((x: Row) => {
+            const d = daysLeft(x.ends_at);
+            return el('tr', {}, el('td', {}, x.full_name || '—'), el('td', { class: 'em' }, x.email), el('td', {}, plan(x.plan)), el('td', { class: 'nw' }, fd(x.ends_at)),
+              el('td', {}, el('span', { class: 'pill ' + (d <= 3 ? 'bad' : 'warn') }, d <= 0 ? 'aujourd\'hui' : `J-${d}`)),
+              el('td', {}, el('div', { class: 'acts' }, el('a', { class: 'ab ghost sm', href: remind(x) }, 'Relancer par e-mail'),
+                el('button', { type: 'button', class: 'ab ghost sm', onclick: () => { U.q = x.email; setTab('users'); } }, 'Prolonger'))));
+          })))) : el('p', { class: 'muted', style: 'margin:0' }, 'Aucun abonnement ne se termine dans les 14 prochains jours.')));
+    }
+
+    /* =====================================================================
+       COMPTES & ACCÈS
+       ===================================================================== */
+    const U: { q: string; f: string; rows: Row[]; open: string | null } = { q: '', f: 'all', rows: [], open: null };
+    let uBody: HTMLElement, uCnt: HTMLElement;
+    function renderUsers() {
+      view.textContent = '';
+      const search = el('input', { type: 'search', placeholder: 'E-mail, nom ou référence de paiement', value: U.q, 'aria-label': 'Rechercher un compte' }) as HTMLInputElement;
+      const f = sel([['all', 'Tous les comptes'], ['active', 'Abonnés actifs'], ['free', 'Comptes gratuits'], ['expiring', 'Fin sous 14 jours']], U.f);
+      search.addEventListener('input', debounce(() => { U.q = search.value.trim(); fetchUsers(); }, 300));
+      f.addEventListener('change', () => { U.f = f.value; fetchUsers(); });
+      uCnt = el('span', { class: 'cnt' });
+      uBody = el('tbody');
+      view.append(el('div', { class: 'adm-bar' }, search, f, uCnt, el('span', { class: 'sp' }),
+        csvBtn(() => csv('comptes', [['Nom', (u) => u.full_name || ''], ['E-mail', (u) => u.email], ['Inscrit le', (u) => fd(u.created_at)],
+          ['Formules actives', (u) => (u.plans || []).map(plan).join(', ')], ['Fin', (u) => u.ends_at ? fd(u.ends_at) : ''], ['Appareils', (u) => u.devices],
+          ['Dernière activité', (u) => u.last_activity ? fd(u.last_activity) : ''], ['Total payé (DA)', (u) => u.paid_da]], U.rows))),
+        el('div', { class: 'adm-card' }, el('div', { class: 'adm-scroll' }, el('table', { class: 'atbl cards' },
+          el('thead', {}, el('tr', {}, ['Compte', 'Inscrit', 'Formule', 'Fin', 'Appareils', 'Dernière activité', 'Payé', ''].map((h, i) => el('th', { class: i === 6 ? 'num' : '' }, h)))), uBody))));
+      fetchUsers();
+    }
+    let uSeq = 0;
+    async function fetchUsers() {
+      const seq = ++uSeq;
+      uBody.textContent = ''; uBody.append(el('tr', {}, el('td', { colspan: 8, class: 'empty' }, 'Chargement…')));
+      const { data, error } = await sb.rpc('admin_users', { q: U.q || null, p_filter: U.f, p_limit: 300 });
+      if (seq !== uSeq) return;
+      if (error) { if (missingFn(error)) return migNeeded(view); console.error(error); uBody.textContent = ''; uBody.append(el('tr', {}, el('td', { colspan: 8, class: 'empty' }, 'Impossible de charger les comptes.'))); return; }
+      U.rows = data || [];
+      if (!U.q && U.f === 'all') setCount('users', U.rows.length >= 300 ? null : U.rows.length);
+      paintUsers();
+    }
+    function paintUsers() {
+      uCnt.textContent = `${U.rows.length} compte${U.rows.length > 1 ? 's' : ''}` + (U.rows.length >= 300 ? ' (300 premiers)' : '');
+      uBody.textContent = '';
+      if (!U.rows.length) { uBody.append(el('tr', {}, el('td', { colspan: 8, class: 'empty' }, 'Aucun compte trouvé.'))); return; }
+      for (const u of U.rows) {
+        const d = u.ends_at ? daysLeft(u.ends_at) : null;
+        const open = U.open === u.id;
+        uBody.append(el('tr', { class: 'row' + (open ? ' sel' : ''), onclick: () => { U.open = open ? null : u.id; paintUsers(); } },
+          el('td', { 'data-l': 'Compte', class: 'wide' }, el('b', {}, u.full_name || u.email), u.full_name ? el('span', { class: 'sm em' }, u.email) : null),
+          el('td', { 'data-l': 'Inscrit', class: 'nw' }, fd(u.created_at)),
+          el('td', { 'data-l': 'Formule' }, (u.plans || []).length ? el('div', { style: 'display:flex;gap:4px;flex-wrap:wrap' }, u.plans.map((p: string) => el('span', { class: 'pill acc' }, plan(p)))) : el('span', { class: 'pill' }, 'Gratuit')),
+          el('td', { 'data-l': 'Fin', class: 'nw' }, u.ends_at ? [fd(u.ends_at), el('span', { class: 'sm' + (d! <= 14 ? '' : ''), style: d! <= 14 ? 'color:var(--warn);font-weight:700' : '' }, `dans ${d} j`)] : '—'),
+          el('td', { 'data-l': 'Appareils' }, el('span', { class: 'pill' + (u.devices >= 2 ? ' warn' : '') }, `${u.devices} / 2`)),
+          el('td', { 'data-l': 'Activité', class: 'nw', title: u.last_activity ? fd(u.last_activity) + ' ' + ft(u.last_activity) : '' }, ago(u.last_activity)),
+          el('td', { 'data-l': 'Payé', class: 'num' }, u.paid_da ? da(u.paid_da) : '—'),
+          el('td', { class: 'wide' }, el('div', { class: 'acts' }, el('button', { type: 'button', class: 'ab ghost sm' }, open ? 'Fermer ▴' : 'Gérer ▾')))));
+        if (open) {
+          const cell = el('td', { colspan: 8 }, el('span', { class: 'muted' }, 'Chargement…'));
+          uBody.append(el('tr', { class: 'detail' }, cell));
+          userDetail(u, cell);
+        }
+      }
+    }
+    async function userDetail(u: Row, cell: HTMLElement) {
+      const [subs, devs, pays] = await Promise.all([
+        sb.rpc('admin_user_subscriptions', { uid: u.id }),
+        sb.rpc('admin_user_devices', { uid: u.id }),
+        sb.from('payment_requests').select('reference, plan, period, amount_da, status, created_at').eq('user_id', u.id).order('created_at', { ascending: false }).limit(10),
+      ]);
+      const reload = () => fetchUsers();
+      const who = u.full_name ? `${u.full_name} (${u.email})` : u.email;
+      const active = (subs.data || []).filter((s: Row) => s.status === 'active' && new Date(s.ends_at) > new Date());
+      const planS = sel(Object.entries(PLANS) as any, (u.plans || [])[0] || 'pack');
+      const daysS = sel([['7', '7 jours (essai)'], ['14', '14 jours'], ['30', '1 mois'], ['90', '3 mois'], ['183', '6 mois'], ['365', '1 an']], '30');
+      const note = el('input', { type: 'text', placeholder: 'Note interne (ex. paiement en espèces, geste commercial)', maxlength: 300 }) as HTMLInputElement;
+      cell.textContent = '';
+      cell.append(el('div', { class: 'udet' },
+        el('section', {}, el('h4', {}, 'Abonnements actifs'),
+          active.length ? el('ul', {}, active.map((s: Row) => el('li', {}, el('span', {}, el('b', {}, plan(s.plan)), ` jusqu'au ${fd(s.ends_at)}`),
+            el('button', { type: 'button', class: 'ab no sm', onclick: async () => {
+              const ok = await ask({ title: 'Retirer cet accès ?', tone: 'no', ok: 'Retirer l\'accès',
+                summary: [['Compte', who], ['Formule', plan(s.plan)], ['Fin prévue', fd(s.ends_at)]],
+                text: 'L\'accès est coupé immédiatement. Aucun remboursement automatique.',
+                run: async () => { const { error } = await sb.rpc('admin_revoke', { sub: s.id }); return error ? error.message : null; } });
+              if (ok) { toast('Accès retiré.'); reload(); }
+            } }, 'Retirer')))) : el('p', { class: 'muted', style: 'margin:0' }, 'Aucun abonnement actif.'),
+          pays.data?.length ? el('div', { style: 'margin-top:12px' }, el('h4', {}, 'Derniers paiements'), el('ul', {}, pays.data.map((p: Row) =>
+            el('li', {}, el('span', {}, el('span', { class: 'ref' }, p.reference), ' ', plan(p.plan), ' · ', da(p.amount_da)),
+              el('span', { class: 'pill ' + ({ approved: 'ok', rejected: 'bad', pending: 'warn' } as any)[p.status] }, ({ approved: 'Validé', rejected: 'Refusé', pending: 'En attente' } as any)[p.status]))))) : null),
+        el('section', {}, el('h4', {}, `Appareils (${(devs.data || []).length} / 2)`),
+          (devs.data || []).length ? el('ul', {}, devs.data.map((d: Row) => el('li', {}, el('span', {}, d.label || 'Appareil', el('span', { class: 'sm muted' }, `Ajouté le ${fd(d.first_seen)} · vu ${ago(d.last_seen)}`))))) : el('p', { class: 'muted', style: 'margin:0' }, devs.error ? 'Liste indisponible.' : 'Aucun appareil enregistré.'),
+          el('div', { style: 'margin-top:10px' }, el('button', { type: 'button', class: 'ab ghost sm', disabled: !(devs.data || []).length, onclick: async () => {
+            const ok = await ask({ title: 'Réinitialiser les appareils ?', ok: 'Réinitialiser', summary: [['Compte', who], ['Appareils', String((devs.data || []).length)]],
+              text: 'Tous les appareils de ce compte sont oubliés : l\'étudiant pourra se reconnecter sur 2 nouveaux appareils.',
+              run: async () => { const { error } = await sb.rpc('admin_reset_devices', { uid: u.id }); return error ? error.message : null; } });
+            if (ok) { toast('Appareils réinitialisés.'); reload(); }
+          } }, '↺ Réinitialiser les appareils'))),
+        el('section', {}, el('h4', {}, 'Prolonger ou accorder un accès'),
+          el('div', { class: 'adm-f' }, el('div', { class: 'row2' }, planS, daysS), note,
+            el('button', { type: 'button', class: 'ab ok', onclick: async () => {
+              const cur = active.filter((s: Row) => s.plan === planS.value).map((s: Row) => s.ends_at).sort().pop();
+              const from = cur ? new Date(cur) : new Date();
+              const until = new Date(from.getTime() + +daysS.value * 864e5);
+              const ok = await ask({ title: cur ? 'Prolonger cet abonnement ?' : 'Accorder cet accès ?', tone: 'ok', ok: cur ? 'Prolonger' : 'Accorder',
+                summary: [['Compte', who], ['Formule', plan(planS.value)], ['Durée', daysS.options[daysS.selectedIndex].text], ['Nouvelle fin', fdl(until.toISOString()), 'big']],
+                text: cur ? `Les jours s'ajoutent à la fin actuelle (${fd(cur)}).` : 'L\'accès est ouvert immédiatement.',
+                run: async () => { const { error } = await sb.rpc('admin_grant', { uid: u.id, p_plan: planS.value, p_days: +daysS.value, p_note: note.value.trim() || null }); return error ? error.message : null; } });
+              if (ok) { toast('Accès mis à jour.'); reload(); }
+            } }, '+ Prolonger / accorder'))),
+      ));
+    }
+
+    /* =====================================================================
+       CONTENU
+       ===================================================================== */
+    let caseIdx: Promise<Record<string, { url: string; title: string }>> | null = null;
+    function cases() {
+      if (caseIdx) return caseIdx;
+      caseIdx = Promise.all([fetch(BASE + 'data/case-meta.json').then((r) => r.json()), fetch(BASE + 'data/cases.json').then((r) => r.json())]).then(([meta, idx]) => {
+        const out: Record<string, { url: string; title: string }> = {};
+        for (const part of idx.parts || []) for (const sec of part.sections || []) for (const c of sec.cases || []) {
+          const stem = c.split('/').pop(); const m = meta[stem] || {};
+          out[stem] = { url: BASE + c.replace(/^\//, '') + '/', title: [m.g, m.t].filter(Boolean).join(' — ') || sec.title };
+        }
+        return out;
+      }).catch(() => ({}));
+      return caseIdx;
+    }
+    async function loadContent() {
+      view.textContent = 'Chargement…';
+      const [{ data: s, error }, idx] = await Promise.all([sb.rpc('admin_content_stats', { p_days: 30 }), cases()]);
+      if (error || !s) { if (missingFn(error)) return migNeeded(view); console.error(error); view.textContent = 'Impossible de charger les statistiques de contenu.'; return; }
+      view.textContent = '';
+      const caseCell = (id: string) => { const c = idx[id]; return el('td', {}, c ? el('a', { href: c.url, target: '_blank', rel: 'noopener' }, c.title) : id, el('span', { class: 'sm' }, id.replace('cas-', 'Cas '))); };
+      const table = (heads: string[], rows: any[]) => rows.length
+        ? el('div', { class: 'adm-scroll' }, el('table', { class: 'atbl' }, el('thead', {}, el('tr', {}, heads.map((h, i) => el('th', { class: i > 1 ? 'num' : '' }, h)))), el('tbody', {}, rows)))
+        : el('p', { class: 'muted', style: 'margin:0' }, 'Pas encore de données.');
+      view.append(el('div', { class: 'kpis' },
+        el('div', { class: 'kpi' }, el('small', {}, 'Étudiants actifs (7 j)'), el('b', {}, s.active_learners_7d), el('span', {}, 'ont ouvert au moins un cas')),
+        el('div', { class: 'kpi' }, el('small', {}, 'Cas signalés « Raté »'), el('b', {}, s.ratings.length), el('span', {}, 'au moins une fois'))));
+      const t = (id: string) => idx[id]?.title || id;
+      view.append(el('div', { class: 'grid2' },
+        el('div', { class: 'panel' }, el('div', { class: 'panel-h' }, el('h3', {}, 'Cas les plus ouverts (30 jours)'),
+          csvBtn(() => csv('cas-ouverts', [['Cas', (r) => r.id], ['Titre', (r) => t(r.id)], ['Étudiants', (r) => r.users], ['Ouvertures', (r) => r.views]], s.opened))),
+          table(['#', 'Cas', 'Étudiants', 'Ouvertures'], s.opened.map((r: Row, i: number) => el('tr', {}, el('td', { class: 'muted' }, i + 1), caseCell(r.id), el('td', { class: 'num' }, r.users), el('td', { class: 'num' }, r.views)))),
+          el('p', { class: 'muted', style: 'margin:10px 0 0' }, 'Compté une fois par étudiant et par jour, depuis la migration 05.')),
+        el('div', { class: 'panel' }, el('div', { class: 'panel-h' }, el('h3', {}, 'Cas souvent notés « Raté »'),
+          csvBtn(() => csv('cas-rates', [['Cas', (r) => r.id], ['Titre', (r) => t(r.id)], ['Raté', (r) => r.ko], ['Moyen', (r) => r.mid], ['Réussi', (r) => r.ok]], s.ratings))),
+          table(['#', 'Cas', 'Raté', 'Moyen', 'Réussi', '% raté'], s.ratings.map((r: Row, i: number) => {
+            const tot = r.ko + r.mid + r.ok, p = Math.round(r.ko / tot * 100);
+            return el('tr', {}, el('td', { class: 'muted' }, i + 1), caseCell(r.id), el('td', { class: 'num' }, el('b', {}, r.ko)), el('td', { class: 'num' }, r.mid), el('td', { class: 'num' }, r.ok),
+              el('td', { class: 'num' }, el('span', { class: 'meter' }, el('i', { style: `width:${p}%` })), p + ' %'));
+          })),
+          el('p', { class: 'muted', style: 'margin:10px 0 0' }, 'Un cas souvent raté mérite peut-être un corrigé plus détaillé.'))));
+      view.append(el('div', { class: 'panel' }, el('div', { class: 'panel-h' }, el('h3', {}, 'Cas les plus terminés')),
+        table(['#', 'Cas', 'Étudiants'], s.done.map((r: Row, i: number) => el('tr', {}, el('td', { class: 'muted' }, i + 1), caseCell(r.id), el('td', { class: 'num' }, r.users))))));
+    }
+
+    /* =====================================================================
+       JOURNAL
+       ===================================================================== */
+    const ACT: Record<string, [string, string]> = { approve: ['Paiement validé', 'ok'], reject: ['Paiement refusé', 'bad'], grant: ['Accès accordé', 'acc'], revoke: ['Accès retiré', 'bad'], reset_devices: ['Appareils réinitialisés', ''] };
+    function logDetail(x: Row) {
+      const d = x.details || {};
+      if (x.action === 'approve') return `${d.reference} · ${plan(d.plan)} ${PERIODS[d.period] || ''} · ${da(d.amount_da)} → jusqu'au ${fd(d.ends_at)}`;
+      if (x.action === 'reject') return `${d.reference} · ${plan(d.plan)} · ${da(d.amount_da)} — Motif : ${d.note || '—'}`;
+      if (x.action === 'grant') return `${plan(d.plan)} +${d.days} j → jusqu'au ${fd(d.ends_at)}${d.note ? ' — ' + d.note : ''}`;
+      if (x.action === 'revoke') return `${plan(d.plan)} (fin prévue ${fd(d.ends_at)})`;
+      if (x.action === 'reset_devices') return `${d.removed ?? 0} appareil(s) retiré(s)`;
+      return JSON.stringify(d);
+    }
+    async function loadLog() {
+      view.textContent = 'Chargement…';
+      const { data, error } = await sb.rpc('admin_log_list', { p_limit: 1000 });
+      if (error) { if (missingFn(error)) return migNeeded(view); console.error(error); view.textContent = 'Impossible de charger le journal.'; return; }
+      const rows: Row[] = data || [];
+      view.textContent = '';
+      const search = el('input', { type: 'search', placeholder: 'Rechercher : e-mail, référence, motif…', 'aria-label': 'Rechercher dans le journal' }) as HTMLInputElement;
+      const act = sel([['', 'Toutes les actions'], ...Object.entries(ACT).map(([k, v]) => [k, v[0]])] as any);
+      const body = el('tbody'), cnt = el('span', { class: 'cnt' });
+      const list = () => {
+        const q = search.value.trim().toLowerCase();
+        return rows.filter((x) => (!act.value || x.action === act.value) && (!q || [x.admin_email, x.details?.email, logDetail(x)].some((s) => (s || '').toLowerCase().includes(q))));
+      };
+      const paint = () => {
+        const l = list(); cnt.textContent = `${l.length} action${l.length > 1 ? 's' : ''}`; body.textContent = '';
+        if (!l.length) { body.append(el('tr', {}, el('td', { colspan: 5, class: 'empty' }, rows.length ? 'Aucune action ne correspond.' : 'Aucune action enregistrée pour l\'instant. Chaque validation, refus, octroi ou retrait apparaîtra ici.'))); return; }
+        for (const x of l) body.append(el('tr', { class: 'row' },
+          el('td', { 'data-l': 'Date', class: 'nw' }, fd(x.created_at), el('span', { class: 'sm' }, ft(x.created_at))),
+          el('td', { 'data-l': 'Par', class: 'em' }, x.admin_email === me ? 'Vous' : (x.admin_email || '—')),
+          el('td', { 'data-l': 'Action' }, el('span', { class: 'pill ' + (ACT[x.action]?.[1] || '') }, ACT[x.action]?.[0] || x.action)),
+          el('td', { 'data-l': 'Compte', class: 'em' }, x.details?.email || '—'),
+          el('td', { 'data-l': 'Détails', class: 'wide' }, logDetail(x))));
+      };
+      search.addEventListener('input', debounce(paint, 150)); act.addEventListener('change', paint);
+      view.append(el('div', { class: 'adm-bar' }, search, act, cnt, el('span', { class: 'sp' }),
+        csvBtn(() => csv('journal', [['Date', (x) => fd(x.created_at) + ' ' + ft(x.created_at)], ['Administrateur', (x) => x.admin_email], ['Action', (x) => ACT[x.action]?.[0] || x.action], ['Compte', (x) => x.details?.email || ''], ['Détails', logDetail]], list()))),
+        el('div', { class: 'adm-card' }, el('div', { class: 'adm-scroll' }, el('table', { class: 'atbl cards' },
+          el('thead', {}, el('tr', {}, ['Date', 'Par', 'Action', 'Compte', 'Détails'].map((h) => el('th', {}, h)))), body))));
+      paint();
+    }
+
+    /* ---------- navigation ---------- */
+    function setTab(t: string) {
+      if (!TABS.includes(t)) t = 'stats';
+      if (t !== tab) { P.f = { q: '', plan: '', date: '', status: '' }; P.sel = null; }
+      tab = t;
+      tabsNav.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'); });
+      history.replaceState(null, '', '#' + t);
+      if (t === 'stats') loadStats();
+      else if (t === 'pending' || t === 'done') { view.textContent = 'Chargement…'; loadPayments(); }
+      else if (t === 'users') renderUsers();
+      else if (t === 'content') loadContent();
+      else loadLog();
+    }
+    tabsNav.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab!)));
+    $('adm-refresh').addEventListener('click', () => { counts(); infos.clear(); ready.clear(); hashes.clear(); setTab(tab); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && P.sel && !dlg.open) select(null);
+    });
 
     (async () => {
+      const sub = $('adm-sub');
       const { data } = await sb.auth.getSession();
       if (!data.session) return location.replace(BASE + 'connexion/?next=' + encodeURIComponent(location.pathname));
+      me = data.session.user.email || '';
       const { data: ok } = await sb.rpc('is_admin');
       if (!ok) { sub.textContent = 'Accès réservé aux administrateurs.'; return; }
-      sub.textContent = 'Vérifiez chaque reçu (montant + référence) avant de valider. La validation active ou prolonge l\'abonnement automatiquement.';
-      if (location.hash === '#pending') { tab = 'pending'; tabs.querySelectorAll<HTMLButtonElement>('button').forEach((x) => x.classList.toggle('on', x.dataset.tab === 'pending')); }
-      tabs.hidden = false;
-      load();
+      sub.textContent = 'Comparez le montant et la référence de chaque reçu avant de valider. La validation active ou prolonge l\'abonnement automatiquement.';
+      tabsNav.hidden = false; ($('adm-head-acts') as HTMLElement).hidden = false;
+      paintNotif();
+      counts();
+      setInterval(counts, 60000);
+      setTab(location.hash.slice(1) || 'stats');
     })();
   </script>
 </Site>

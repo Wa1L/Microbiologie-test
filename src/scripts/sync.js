@@ -64,6 +64,9 @@
       var s = r.data && r.data.session;
       if (!s) { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} toGuest(); return; }
       uid = s.user.id;
+      // ouverture d'un cas : statistique anonyme « cas les plus ouverts » (supabase/05-admin.sql)
+      var cm = location.pathname.match(/\/(cas-[\w.-]+)\/?$/);
+      if (cm) sb.rpc('log_case_view', { p_case: cm[1] }).then(function () {}, function () {});
       // compte administrateur : affiche « Admin » dans la barre latérale (l'accès réel est vérifié côté serveur)
       sb.rpc('is_admin').then(function (r) {
         var adm = !r.error && r.data === true;

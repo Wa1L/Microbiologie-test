@@ -10,8 +10,13 @@ Supabase → **SQL Editor** → **New query**, collez puis **Run**, dans cet ord
 
 1. `supabase/03-progression.sql` (si ce n'est pas déjà fait)
 2. `supabase/04-admin-appareils.sql`
+3. `supabase/05-admin.sql`
 
-Ce fichier active : le tableau de bord admin (stats, revenus, expirations), « Comptes & accès » (accorder ou prolonger un accès à la main), la **limite de 2 appareils par compte**, et l'e-mail du client sur chaque demande de paiement.
+Plus simple : ouvrez `/admin/`. Si la mise à jour manque, un encadré orange apparaît avec un bouton **« Copier le SQL (migrations 04 + 05) »** : collez dans SQL Editor, **Run**, puis **Actualiser**.
+
+`04` active : le tableau de bord admin (stats, revenus, expirations), « Comptes & accès » (accorder ou prolonger un accès à la main), la **limite de 2 appareils par compte**, et l'e-mail du client sur chaque demande de paiement.
+
+`05` ajoute : le journal des actions admin (qui a validé quoi et quand), le motif obligatoire en cas de refus, les indicateurs du tableau de bord (conversion, inscriptions, fins sous 14 jours), la liste des comptes (formule, fin, appareils, dernière activité) et les statistiques de contenu (cas les plus ouverts, cas souvent « Ratés »).
 
 > Tant que `04` n'est pas exécuté, le site fonctionne comme avant : la limite d'appareils est simplement désactivée.
 
@@ -113,6 +118,16 @@ Cliquez **Deploy** pour enregistrer.
 
 **5c. Test** : avec un compte étudiant, faites une demande puis envoyez un reçu. Vous devez recevoir l'alerte en moins d'une minute.
 
+**5d. (Facultatif) Alerte WhatsApp** via CallMeBot (gratuit, pour votre propre numéro) :
+
+1. Ajoutez le numéro de CallMeBot dans vos contacts WhatsApp (numéro indiqué sur callmebot.com, rubrique « WhatsApp »), puis envoyez-lui le message `I allow callmebot to send me messages`.
+2. Vous recevez votre clé API par WhatsApp.
+3. Cloudflare → microclinic → Settings → Variables and Secrets : `CALLMEBOT_PHONE` (Text, ex. `213555123456`, sans + ni 0 initial) et `CALLMEBOT_APIKEY` (**Secret**). **Deploy**.
+
+Chaque nouveau reçu vous envoie alors un WhatsApp avec la référence, la formule, le montant et le lien vers l'admin. Les e-mails (5a) et WhatsApp fonctionnent indépendamment.
+
+Sur `/admin/`, le bouton **🔔 Alertes** affiche aussi une notification du navigateur tant que la page est ouverte.
+
 ---
 
 ## Étape 6 : statistiques de visite (5 min, gratuit, sans cookies)
@@ -135,10 +150,14 @@ Cliquez **Deploy** pour enregistrer.
 
 ---
 
-## Récapitulatif des nouveaux écrans admin
+## Récapitulatif des écrans admin
 
 `/admin/` :
 
-- **Tableau de bord** : abonnés actifs, encaissé ce mois et au total, reçus à vérifier, nouveaux comptes, abonnés par formule, revenus des 12 derniers mois, abonnements qui expirent dans les 10 jours (avec un bouton « Relancer » par e-mail).
-- **Paiements en attente / Traités** : comme avant.
-- **Comptes & accès** : recherche par e-mail ; accorder ou prolonger une formule (7 j d'essai, 1, 3, 6 ou 12 mois) avec une note (ex. « payé en espèces ») ; retirer un accès ; réinitialiser les appareils.
+- **Tableau de bord** : revenus du mois (comparés au mois précédent), abonnés actifs par formule, inscriptions sur 30 j, conversion gratuit → payant, reçus à vérifier, revenus sur 12 mois, inscriptions par semaine, abonnements qui se terminent dans les 14 jours (relance par e-mail pré-remplie, bouton « Prolonger »).
+- **Paiements en attente (N) / Traités** : tableau Date, Nom, E-mail, Formule, Montant, Référence, Reçu, Actions ; recherche (e-mail, nom, référence) ; filtres formule, date, statut ; export CSV. Cliquer une ligne ouvre le reçu dans un panneau latéral à côté du montant et de la référence attendus.
+- **Contrôle automatique du reçu** : PDF de plusieurs pages, document trop long, référence ou montant absents du texte du PDF, image trop petite, même fichier déjà envoyé pour une autre demande → signalés par ⚠. Les images ne peuvent pas être lues automatiquement : cochez les deux cases après vérification à l'œil.
+- **Valider** demande de confirmer en revoyant compte, formule, montant et référence (deux cases à cocher). **Refuser** demande un motif (modèles proposés), envoyé à l'étudiant par e-mail.
+- **Comptes & accès** : recherche par e-mail, nom ou référence ; filtres (abonnés, gratuits, fin sous 14 j) ; formule, fin, appareils, dernière activité, total payé ; « Gérer » : prolonger/accorder, retirer, réinitialiser les appareils ; export CSV.
+- **Contenu** : cas les plus ouverts (30 j), cas souvent notés « Raté » (à améliorer en priorité), cas les plus terminés.
+- **Journal** : chaque validation, refus, octroi, retrait et réinitialisation, avec l'administrateur, la date et le détail ; export CSV.
