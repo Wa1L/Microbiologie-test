@@ -2,8 +2,10 @@
  * Léger : la bibliothèque Supabase n'est chargée que si une session existe. */
 (function () {
   var SESSION_KEY = 'sb-zgzsfavsphyslorcfbhh-auth-token';
-  var KEYS = { progress: 'ccm_progress_v1', fav: 'ccm_fav_v1', notes: 'ccm_notes_v1', history: 'ccm_history_v1' };
-  var BASE = (function () { var m = location.pathname.match(/^(.*\/Cas-Clinique-Microbio\/)/); return m ? m[1] : '/'; })();
+  var KEYS = { progress: 'ccm_progress_v1', fav: 'ccm_fav_v1', notes: 'ccm_notes_v1', history: 'ccm_history_v1', extra: 'ccm_extra_v1' };
+  var BASE = (document.documentElement.getAttribute('data-base') || '').replace(/\/$/, '') + '/';
+  // colonne « extra » (objectif du jour, auto-évaluations) : ajoutée par supabase/03-progression.sql
+  var HAS_EXTRA = 'ccm_sync_extra';
 
   var origSet = Storage.prototype.setItem;
   var hasSession = false;
@@ -27,7 +29,9 @@
 
     function push() {
       var d = local(), now = new Date().toISOString();
-      return sb.from('user_data').upsert({ user_id: uid, progress: d.progress, fav: d.fav, notes: d.notes, history: d.history, updated_at: now })
+      var row = { user_id: uid, progress: d.progress, fav: d.fav, notes: d.notes, history: d.history, updated_at: now };
+      if (get(HAS_EXTRA) === '1') row.extra = d.extra;
+      return sb.from('user_data').upsert(row)
         .then(function (r) { if (!r.error) { set(TS, now); set(DIRTY, '0'); } });
     }
     function schedule() { clearTimeout(timer); timer = setTimeout(push, 1500); }
@@ -45,6 +49,7 @@
       return sb.from('user_data').select('*').eq('user_id', uid).maybeSingle().then(function (res) {
         if (res.error) return;
         var remote = res.data, firstOnDevice = get(USER) !== uid;
+        if (remote) set(HAS_EXTRA, 'extra' in remote ? '1' : '0');
         set(USER, uid);
         if (!remote) { return push(); }
         if (firstOnDevice) {
@@ -55,7 +60,7 @@
         }
         if (get(DIRTY) === '1') return push();
         if (!get(TS) || new Date(remote.updated_at) > new Date(get(TS))) {
-          Object.keys(KEYS).forEach(function (n) { set(KEYS[n], JSON.stringify(remote[n] || {})); });
+          Object.keys(KEYS).forEach(function (n) { if (n in remote) set(KEYS[n], JSON.stringify(remote[n] || {})); });
           set(TS, remote.updated_at);
           location.reload();
         }

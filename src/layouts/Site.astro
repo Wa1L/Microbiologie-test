@@ -14,7 +14,7 @@ const nav = [
 ];
 ---
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-base={BASE}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -41,6 +41,12 @@ const nav = [
         <nav class="mk-nav" id="mk-nav" aria-label="Navigation principale">
           {nav.map((l) => <a class={l.key === active ? 'on' : ''} href={l.href}>{l.label}</a>)}
         </nav>
+        <div class="sb sb-compact" data-search-box>
+          <span class="sb-glass" aria-hidden="true">🔍</span>
+          <input type="search" placeholder="Rechercher…" aria-label="Rechercher" autocomplete="off" spellcheck="false" />
+          <kbd class="sb-kbd">/</kbd>
+          <div class="sb-list" role="listbox" aria-label="Suggestions"></div>
+        </div>
         <div class="mk-actions">
           <button class="mk-icon" id="mk-theme" aria-label="Changer de thème">🌙</button>
           <a class="mk-login" data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
@@ -96,6 +102,7 @@ const nav = [
     </script>
       <script>
       import '../scripts/sync.js';
+      import '../scripts/search-box.js';
     </script>
   </body>
 </html>

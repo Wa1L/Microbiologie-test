@@ -11,25 +11,27 @@ interface Props {
   page?: string; // data-page pour app.js
   width?: 'narrow' | 'wide' | 'full';
 }
-const { title, description = 'Cas cliniques corrigés de Microbiologie — Résidanat en Algérie.', active = '', page = '', width = 'narrow' } = Astro.props;
+const { title, description = 'Cas cliniques corrigés et fiches de microbiologie clinique — DEMS Microbiologie.', active = '', page = '', width = 'narrow' } = Astro.props;
 const current = Astro.url.pathname;
 
 const mainLinks = [
-  { href: `${BASE}/`, icon: '🏠', label: 'Accueil', key: 'home' },
+  { href: `${BASE}/progres/`, icon: '📊', label: 'Tableau de bord', key: 'progres' },
   { href: `${BASE}/cases/`, icon: '📚', label: 'Cas cliniques', key: 'cases', count: totalCases },
-  { href: `${BASE}/fiches/`, icon: '🗂️', label: 'Fiches', key: 'fiches' },
-  { href: `${BASE}/blog/`, icon: '📰', label: 'Blog & articles', key: 'blog' },
-  { href: `${BASE}/tarifs/`, icon: '💳', label: 'Tarifs', key: 'tarifs' },
-  { href: `${BASE}/recherche/`, icon: '🔎', label: 'Recherche avancée', key: 'recherche' },
-  { href: `${BASE}/progres/`, icon: '📊', label: 'Mes progrès', key: 'progres' },
-  { href: `${BASE}/impression/`, icon: '🖨️', label: 'Impression PDF', key: 'impression' },
+  { href: `${BASE}/fiches/`, icon: '🗂️', label: 'Fiches de cours', key: 'fiches' },
+  { href: `${BASE}/recherche/`, icon: '🔎', label: 'Recherche', key: 'recherche' },
+];
+const topNav = [
+  { href: `${BASE}/fiches/`, label: 'Fiches', key: 'fiches' },
+  { href: `${BASE}/cases/`, label: 'Cas cliniques', key: 'cases' },
+  { href: `${BASE}/blog/`, label: 'Blog', key: 'blog' },
+  { href: `${BASE}/tarifs/`, label: 'Tarifs', key: 'tarifs' },
 ];
 const isActive = (href: string, key: string) =>
   key === active || (href !== `${BASE}/` && current.startsWith(href));
 ---
 
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-base={BASE}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -45,22 +47,39 @@ const isActive = (href: string, key: string) =>
       })();
     </script>
   </head>
-  <body data-page={page}>
+  <body data-page={page} data-total-cases={totalCases} class="protect">
+    <!-- =========================== HEADER =========================== -->
+    <header class="app-header">
+      <button class="hdr-burger" id="burger" aria-label="Ouvrir le menu">☰</button>
+      <a class="mk-brand" href={`${BASE}/`}><span class="mk-logo">μ</span><span class="ab-name">{BRAND}</span></a>
+      <div class="sb" data-search-box>
+        <span class="sb-glass" aria-hidden="true">🔍</span>
+        <input type="search" placeholder="Rechercher un germe, un antibiotique, une fiche…" aria-label="Rechercher" autocomplete="off" spellcheck="false" />
+        <kbd class="sb-kbd">/</kbd>
+        <div class="sb-list" role="listbox" aria-label="Suggestions"></div>
+      </div>
+      <nav class="ah-nav" aria-label="Navigation principale">
+        {topNav.map((l) => <a class={isActive(l.href, l.key) ? 'on' : ''} href={l.href}>{l.label}</a>)}
+      </nav>
+      <button class="theme-toggle" id="theme-toggle" aria-label="Changer de thème">🌙</button>
+      <a class="hdr-login" data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
+    </header>
+
     <!-- =========================== SIDEBAR =========================== -->
     <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-logo">μ</div>
-        <div>
-          <div class="brand-name">{BRAND}</div>
-          <div class="brand-sub">Microbiologie clinique</div>
+      <div class="side-card">
+        <div class="sc-row">
+          <span class="sc-flame" id="sc-flame">🔥</span>
+          <div><b id="sc-streak">0 jour</b><span>de série</span></div>
+          <div class="sc-goal" id="sc-goal" title="Objectif du jour"></div>
+        </div>
+        <div class="side-progress">
+          <div class="sp-label"><span>Progression</span><span id="sp-pct">…</span></div>
+          <div class="mini-track"><div class="mini-fill" id="sp-fill"></div></div>
         </div>
       </div>
-      <div class="side-progress">
-        <div class="sp-label"><span>Progression globale</span><span id="sp-pct">…</span></div>
-        <div class="mini-track"><div class="mini-fill" id="sp-fill"></div></div>
-      </div>
       <div class="sidebar-inner">
-        <nav class="nav-group" aria-label="Navigation principale">
+        <nav class="nav-group" aria-label="Espace d'étude">
           {mainLinks.map((l) => (
             <a class={`nav-link${isActive(l.href, l.key) ? ' active' : ''}`} href={l.href}>
               <span class="nl-icon">{l.icon}</span>
@@ -69,34 +88,24 @@ const isActive = (href: string, key: string) =>
             </a>
           ))}
         </nav>
-        <nav class="nav-group" aria-label="Parties du livre">
-          <div class="nav-group-title">📖 Parties du livre</div>
+        <nav class="nav-group" aria-label="Parties">
+          <div class="nav-group-title">Parties</div>
           {parts.map((p) => (
             <a class={`nav-link${current.includes(`/cases/${p.slug}/`) ? ' active' : ''}`} href={`${BASE}/cases/#${p.slug}`}>
               <span class="nl-icon">{p.icon}</span>
-              {p.roman} · {p.title}
+              <span class="nl-text">{p.title}</span>
               <span class="nl-count">{p.count}</span>
             </a>
           ))}
         </nav>
-      </div>
-      <div class="sidebar-foot">
-        <b>{AUTHOR}</b><br />Résidanat en Algérie · Édition 2026
+        <nav class="nav-group nav-mobile-only" aria-label="Plateforme">
+          <div class="nav-group-title">Plateforme</div>
+          <a class="nav-link" href={`${BASE}/blog/`}><span class="nl-icon">📰</span>Blog</a>
+          <a class="nav-link" href={`${BASE}/tarifs/`}><span class="nl-icon">💳</span>Tarifs</a>
+        </nav>
       </div>
     </aside>
     <div class="overlay" id="overlay"></div>
-
-    <!-- =========================== HEADER =========================== -->
-    <header class="site-header">
-      <button class="hdr-burger" id="burger" aria-label="Ouvrir le menu">☰</button>
-      <div class="hdr-title" id="hdr-title">{title}</div>
-      <div class="hdr-spacer"></div>
-      <a class="hdr-search" href={`${BASE}/recherche/`}>
-        <span>🔍</span><span class="hs-text">Rechercher un germe, un antibiotique…</span><kbd>/</kbd>
-      </a>
-      <a class="hdr-login" data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
-      <button class="theme-toggle" id="theme-toggle" aria-label="Changer de thème">🌙</button>
-    </header>
 
     <!-- =========================== MAIN =========================== -->
     <main class={`page-main ${width === 'narrow' ? 'page-narrow' : width === 'wide' ? 'page-wide' : ''}`}>
@@ -104,15 +113,15 @@ const isActive = (href: string, key: string) =>
     </main>
 
     <footer class="site-footer">
-      <b>{AUTHOR}</b> — « Les Cas Cliniques de Microbiologie · Résidanat en Algérie »<br />
-      Fait avec <span class="heart">♥</span> pour les résidents · {totalCases} cas cliniques
+      © 2026 <b>{BRAND}</b> · {AUTHOR} · Contenu pédagogique réservé à un usage personnel : reproduction, impression et revente interdites.
     </footer>
 
     <div class="toast" id="toast"></div>
-    <div id="print-container" style="display:none"></div>
 
     <script>
       import '../scripts/app.js';
+      import '../scripts/protect.js';
+      import '../scripts/search-box.js';
       import '../scripts/sync.js';
     </script>
   </body>

@@ -3,7 +3,7 @@ import Site from '../layouts/Site.astro';
 import { BASE, totalCases } from '../lib/structure';
 const plans = [
   { name: 'Gratuit', price: '0 DA', year: 'Pour découvrir', items: ['Blog et articles', 'Cas et fiches en accès libre', 'Compte et progression synchronisée'], cta: 'Créer un compte', href: `${BASE}/connexion/`, hot: false },
-  { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Impression PDF', 'Mises à jour incluses'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=fiches&period=yearly`, hot: false },
+  { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Lecture en ligne sur tous vos appareils', 'Mises à jour incluses'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=fiches&period=yearly`, hot: false },
   { name: 'Cas cliniques', price: '1 200 DA', per: '/ mois', year: '9 500 DA / an', items: [`${totalCases} cas corrigés`, 'Suivi de progression, favoris, notes', 'Nouveaux cas inclus'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=cas&period=yearly`, hot: false },
   { name: 'Pack complet', price: '1 500 DA', per: '/ mois', year: '12 000 DA / an (−33 %)', items: ['Fiches + cas cliniques', 'Blog complet', 'Toutes les mises à jour'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=pack&period=yearly`, hot: true },
 ];

@@ -2,12 +2,11 @@
 import Base from '../layouts/Base.astro';
 import { totalCases } from '../lib/structure';
 ---
-<Base title="Recherche avancée" active="recherche" page="recherche">
-  <h1 class="page-title grad">🔎 Recherche avancée</h1>
+<Base title="Recherche" active="recherche" page="recherche">
+  <h1 class="page-title">Recherche</h1>
   <p class="page-lede">
-    Recherchez dans les <b>{totalCases} cas cliniques</b> un germe, un antibiotique, un mécanisme
-    de résistance ou un symptôme. Filtrez par <b>partie</b>, par <b>chapitre</b> ou par un
-    <b>tag</b>. La recherche ignore les accents et parcourt le texte intégral des cas, corrigés compris.
+    Cherchez un germe, un antibiotique, un mécanisme de résistance ou un symptôme dans les
+    <b>{totalCases} cas cliniques</b>. Filtrez par partie, chapitre ou mot-clé — les accents sont ignorés.
   </p>
 
   <div id="search-app">

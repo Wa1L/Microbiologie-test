@@ -18,11 +18,6 @@ const plainTitle = fiche.data.title.replace(/<[^>]+>/g, '');
     <span set:html={fiche.data.title} />
   </nav>
 
-  <div class="fiche-toolbar no-print">
-    <button type="button" class="btn" id="fiche-download">💾 HTML</button>
-    <button type="button" class="btn btn-primary" id="fiche-print">🖨️ Imprimer / PDF (A4)</button>
-  </div>
-
   <div class="fiche-scroll">
     <div class="fiche-sheet">
       <div class="wm">{AUTHOR}</div>

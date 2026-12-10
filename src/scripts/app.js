@@ -7,16 +7,13 @@
  *  5. Série (streak) journalière
  *  6. Recherche avancée (texte intégral, filtres, tags)
  *  7. Statistiques par chapitre — radar + points faibles
- *  8. Impression PDF propre — cas sélectionnés ou chapitres entiers
  *  9. Thème clair/sombre, menu latéral mobile, coches de progression
  */
 (function () {
   'use strict';
 
-  var BASE = (function () {
-    var m = location.pathname.match(/^(.*\/Cas-Clinique-Microbio\/)/);
-    return m ? m[1] : '/';
-  })();
+  // préfixe sans « / » final : « » à la racine, « /Cas-Clinique-Microbio » sur GitHub Pages
+  var BASE = (document.documentElement.getAttribute('data-base') || '').replace(/\/$/, '');
 
   /* ------------------------------------------------------------ stockage */
   var LS = { progress: 'ccm_progress_v1', fav: 'ccm_fav_v1', notes: 'ccm_notes_v1', history: 'ccm_history_v1' };
@@ -28,7 +25,7 @@
   function isCasePage() { return /\/cas-[\w.-]+\/?$/.test(pageKey()); }
 
   function fetchJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
-  function loadAsset(name) { return fetchJson(BASE + 'data/' + name); }
+  function loadAsset(name) { return fetchJson(BASE + '/data/' + name); }
 
   function isDone(key) { return !!read(LS.progress)[key]; }
   function isFav(key) { return !!read(LS.fav)[key]; }
@@ -54,7 +51,7 @@
     toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
   }
 
-  function normRel(rel) { return BASE + rel.replace(/\.md$/, '') + '/'; }
+  function normRel(rel) { return BASE + '/' + rel.replace(/\.md$/, '') + '/'; }
 
   /* ------------------------------------------------------------ thème */
   function initTheme() {
@@ -83,49 +80,140 @@
     sb.addEventListener('click', function (e) { if (e.target.closest('a')) close(); });
   }
 
-  /* ------------------------------------------------------------ 1. corrigé replié */
+  /* ------------------------------------------------------------ préférences, notes d'auto-évaluation */
+  var EXTRA = 'ccm_extra_v1'; // { rating: {cle: 'ok'|'mid'|'ko'}, goal: 3, last: {u, l, ts} }
+  function extra() { var x = read(EXTRA); x.rating = x.rating || {}; return x; }
+  function saveExtra(x) { write(EXTRA, x); }
+  function dailyGoal() { var g = parseInt(extra().goal, 10); return g > 0 && g <= 50 ? g : 3; }
+  function setDone(key) {
+    if (isDone(key)) return false;
+    toggleDone(key);
+    document.dispatchEvent(new CustomEvent('ccm:progress'));
+    return true;
+  }
+  function setFav(key, on) {
+    if (isFav(key) === !!on) return;
+    toggleFav(key);
+    document.dispatchEvent(new CustomEvent('ccm:progress'));
+  }
+
+  /* ------------------------------------------------------------ 1. écran du cas */
   var H3_ICONS = [
     [/^contexte clinique/i, '🔍'], [/^r[ée]sultats?/i, '📊'], [/^questions?\b/i, '❓'],
     [/^compl[ée]ments/i, '📚'], [/^exercice/i, '✍️'], [/^traitement/i, '💊'], [/^diagnostic/i, '🩺']
   ];
+  var RATINGS = [
+    { v: 'ok', ic: '✅', l: 'Trouvé', sub: 'Je maîtrise' },
+    { v: 'mid', ic: '🤔', l: 'Partiel', sub: 'À consolider' },
+    { v: 'ko', ic: '❌', l: 'Raté', sub: 'À revoir' }
+  ];
   function setupCase() {
     var article = document.querySelector('.case-content');
     if (!article || !isCasePage()) return;
-    // icônes de titres
+    var key = pageKey();
     article.querySelectorAll('h3').forEach(function (h3) {
       var txt = (h3.textContent || '').trim();
       for (var i = 0; i < H3_ICONS.length; i++) {
         if (H3_ICONS[i][0].test(txt)) { h3.classList.add('case-h3'); h3.setAttribute('data-icon', H3_ICONS[i][1]); break; }
       }
     });
-    // corrigé -> details
-    if (!article.querySelector('details.corrige')) {
-      var kids = Array.prototype.slice.call(article.children);
-      var idx = -1;
-      for (var i = 0; i < kids.length; i++) {
-        if (/^H[2-4]$/.test(kids[i].tagName) && /corrig/i.test(kids[i].textContent || '')) { idx = i; break; }
-      }
-      if (idx !== -1) {
-        var details = document.createElement('details');
-        details.className = 'corrige';
-        var summary = document.createElement('summary');
-        summary.className = 'corrige-summary';
-        summary.innerHTML = '<span class="corrige-icon">📖</span>' +
-          '<span class="corrige-label">Corrigé</span>' +
-          '<span class="corrige-hint">Cliquer pour afficher / masquer</span>' +
-          '<span class="corrige-arrow">▾</span>';
-        var body = document.createElement('div');
-        body.className = 'corrige-body corrige-reveal';
-        details.appendChild(summary);
-        details.appendChild(body);
-        var moved = kids.slice(idx);
-        moved[0].parentNode.insertBefore(details, moved[0]);
-        moved.forEach(function (el) { body.appendChild(el); });
-        details.addEventListener('toggle', function () {
-          body.classList.toggle('corrige-reveal', details.open);
-        });
-      }
+    if (article.querySelector('details.corrige')) return;
+    var kids = Array.prototype.slice.call(article.children);
+    var idx = -1;
+    for (var i = 0; i < kids.length; i++) {
+      if (/^H[2-4]$/.test(kids[i].tagName) && /corrig/i.test(kids[i].textContent || '')) { idx = i; break; }
     }
+    if (idx === -1) return;
+    var details = document.createElement('details');
+    details.className = 'corrige';
+    var summary = document.createElement('summary');
+    summary.className = 'corrige-summary';
+    summary.innerHTML = '<span class="corrige-icon">📖</span>' +
+      '<span class="corrige-text"><span class="corrige-label">Afficher le corrigé</span>' +
+      '<span class="corrige-hint">Répondez d\'abord aux questions, puis vérifiez · touche <kbd>C</kbd></span></span>' +
+      '<span class="corrige-arrow">▾</span>';
+    var body = document.createElement('div');
+    body.className = 'corrige-body';
+    details.appendChild(summary);
+    details.appendChild(body);
+    var moved = kids.slice(idx);
+    moved[0].parentNode.insertBefore(details, moved[0]);
+    moved.forEach(function (el) { body.appendChild(el); });
+
+    // auto-évaluation à la fin du corrigé
+    var ev = document.createElement('div');
+    ev.className = 'self-eval';
+    ev.innerHTML = '<div class="se-q">Comment s\'est passé ce cas ?</div><div class="se-row"></div>' +
+      '<div class="se-note"></div>';
+    var row = ev.querySelector('.se-row'), note = ev.querySelector('.se-note');
+    function paint() {
+      var r = extra().rating[key];
+      row.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === r); });
+      note.textContent = r ? (r === 'ok' ? 'Bravo ! Cas terminé.' : 'Cas terminé et ajouté à « À revoir ».') : '';
+    }
+    RATINGS.forEach(function (r) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'se-btn se-' + r.v; b.dataset.v = r.v;
+      b.innerHTML = '<span class="se-ic">' + r.ic + '</span><b>' + r.l + '</b><small>' + r.sub + '</small>';
+      b.addEventListener('click', function () {
+        var x = extra(); x.rating[key] = r.v; saveExtra(x);
+        setDone(key);
+        setFav(key, r.v !== 'ok');
+        paint();
+        var nx = document.querySelector('.case-pager a.next');
+        if (nx) nx.classList.add('pulse');
+      });
+      row.appendChild(b);
+    });
+    body.appendChild(ev);
+    paint();
+
+    // terminé automatiquement quand on a lu le corrigé jusqu'au bout
+    var seenEnd = false, opened = 0;
+    details.addEventListener('toggle', function () {
+      body.classList.toggle('corrige-reveal', details.open);
+      summary.querySelector('.corrige-label').textContent = details.open ? 'Masquer le corrigé' : 'Afficher le corrigé';
+      if (details.open && !opened) opened = Date.now();
+    });
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting || !details.open || seenEnd) return;
+          if (Date.now() - opened < 4000) return; // il faut avoir lu un minimum
+          seenEnd = true;
+          if (setDone(key)) toast('✔ Cas terminé automatiquement');
+        });
+      }, { threshold: 0.6 });
+      io.observe(ev);
+    }
+
+    // barre de lecture
+    var bar = document.createElement('div');
+    bar.className = 'read-bar';
+    document.body.appendChild(bar);
+    function onScroll() {
+      var h = document.documentElement.scrollHeight - innerHeight;
+      bar.style.width = (h > 0 ? Math.min(100, scrollY / h * 100) : 0) + '%';
+    }
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    // raccourcis clavier
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((document.activeElement || {}).tagName || '')) return;
+      var k = e.key.toLowerCase();
+      if (k === 'c') { details.open = !details.open; if (details.open) details.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      else if (k === 'arrowright' || k === 'n') { var n = document.querySelector('.case-pager a.next'); if (n) location.href = n.href; }
+      else if (k === 'arrowleft' || k === 'p') { var p = document.querySelector('.case-pager a:not(.next)'); if (p) location.href = p.href; }
+      else if (k === 'd') { toggleDone(key); document.dispatchEvent(new CustomEvent('ccm:progress')); toast(isDone(key) ? '✔ Cas terminé' : 'Cas marqué non terminé'); }
+      else if (k === 'f') { toggleFav(key); document.dispatchEvent(new CustomEvent('ccm:progress')); toast(isFav(key) ? '★ Ajouté à « À revoir »' : 'Retiré de « À revoir »'); }
+    });
+
+    // mémoriser le dernier cas ouvert (bouton « Reprendre »)
+    var h1 = document.querySelector('.case-h1');
+    var x = extra();
+    x.last = { u: key, l: h1 ? h1.textContent.trim() : '', c: (document.querySelector('.case-meta .chip.plain') || {}).textContent || '', ts: Date.now() };
+    saveExtra(x);
   }
 
   /* ------------------------------------------------------------ 2. barre d'actions du cas + notes */
@@ -137,40 +225,28 @@
 
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'btn';
+    btn.title = 'Raccourci : D';
     var fav = document.createElement('button');
-    fav.type = 'button'; fav.className = 'btn'; fav.title = 'Épingler ce cas dans « Favoris / cas à revoir »';
-    var pr = document.createElement('button');
-    pr.type = 'button'; pr.className = 'btn'; pr.title = 'Version PDF propre (questions + corrigé, sans menus)';
-    pr.innerHTML = '🖨️ Imprimer ce cas';
-    pr.addEventListener('click', function () { window.print(); });
+    fav.type = 'button'; fav.className = 'btn'; fav.title = 'Ajouter à « À revoir » — raccourci : F';
+    var help = document.createElement('span');
+    help.className = 'kbd-help';
+    help.innerHTML = '<kbd>←</kbd><kbd>→</kbd> naviguer · <kbd>C</kbd> corrigé · <kbd>D</kbd> terminé · <kbd>F</kbd> à revoir';
 
     function render() {
       var done = isDone(key), pinned = isFav(key);
       btn.classList.toggle('done-state', done);
-      btn.innerHTML = done
-        ? '✔ Cas terminé — décocher'
-        : '<span style="font-size:15px">○</span> Marquer ce cas comme terminé';
+      btn.innerHTML = done ? '✔ Terminé' : '<span style="font-size:15px">○</span> Marquer terminé';
       fav.classList.toggle('fav-active', pinned);
-      fav.innerHTML = pinned ? '★ Épinglé — cas à revoir' : '☆ Épingler ce cas';
+      fav.innerHTML = pinned ? '★ À revoir' : '☆ À revoir';
     }
-    btn.addEventListener('click', function () { toggleDone(key); render(); refreshProgress(); });
-    fav.addEventListener('click', function () { toggleFav(key); render(); refreshProgress(); toast(isFav(key) ? '★ Ajouté aux favoris' : 'Retiré des favoris'); });
+    btn.addEventListener('click', function () { toggleDone(key); document.dispatchEvent(new CustomEvent('ccm:progress')); });
+    fav.addEventListener('click', function () { toggleFav(key); document.dispatchEvent(new CustomEvent('ccm:progress')); toast(isFav(key) ? '★ Ajouté à « À revoir »' : 'Retiré de « À revoir »'); });
+    document.addEventListener('ccm:progress', render);
 
     wrapAnchor.appendChild(btn);
     wrapAnchor.appendChild(fav);
-    wrapAnchor.appendChild(pr);
+    wrapAnchor.appendChild(help);
     render();
-
-    // bandeau visible uniquement à l'impression d'un cas seul
-    var article = wrapAnchor.closest('.case-wrap') || document;
-    if (!article.querySelector('.print-casehead')) {
-      var head = document.createElement('div');
-      head.className = 'print-casehead';
-      head.innerHTML = '<span>Les Cas Cliniques de Microbiologie — Résidanat en Algérie</span>' +
-        '<span>Dr. Wail NAMOUNE</span>';
-      var h1 = document.querySelector('.case-h1');
-      if (h1) h1.parentNode.insertBefore(head, h1);
-    }
 
     // annotations
     var notes = read(LS.notes);
@@ -186,14 +262,16 @@
     body.className = 'notes-body';
     var ta = document.createElement('textarea');
     ta.className = 'notes-area';
-    ta.placeholder = 'Écrivez ici vos remarques, points à retenir, pièges de ce cas… (enregistré automatiquement dans votre navigateur)';
+    ta.placeholder = 'Vos remarques, points à retenir, pièges de ce cas… (enregistré automatiquement)';
     ta.value = saved;
     var status = document.createElement('span');
     status.className = 'notes-status';
     status.textContent = saved ? 'Enregistré ✓' : '';
     body.appendChild(ta); body.appendChild(status);
     box.appendChild(summary); box.appendChild(body);
-    wrapAnchor.parentNode.insertBefore(box, wrapAnchor.nextSibling);
+    var pager = document.querySelector('.case-pager');
+    if (pager) pager.parentNode.insertBefore(box, pager);
+    else wrapAnchor.parentNode.insertBefore(box, wrapAnchor.nextSibling);
 
     var timer = null;
     ta.addEventListener('input', function () {
@@ -209,12 +287,13 @@
     });
   }
 
-  /* ------------------------------------------------------------ 5. streak */
+  /* ------------------------------------------------------------ 5. série, objectif du jour, badges */
+  function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function streakStats() {
     var h = read(LS.history), today = todayStr(), cur = 0, d = new Date();
     if (!h[today]) d.setDate(d.getDate() - 1);
     for (;;) {
-      var k = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      var k = dayKey(d);
       if (h[k]) { cur++; d.setDate(d.getDate() - 1); } else { break; }
     }
     var dates = Object.keys(h).filter(function (k) { return h[k] > 0; }).sort();
@@ -222,53 +301,110 @@
     dates.forEach(function (k) {
       if (prev) {
         var a = new Date(prev + 'T00:00:00'); a.setDate(a.getDate() + 1);
-        var nk = a.getFullYear() + '-' + pad(a.getMonth() + 1) + '-' + pad(a.getDate());
-        run = (nk === k) ? run + 1 : 1;
+        run = (dayKey(a) === k) ? run + 1 : 1;
       } else { run = 1; }
       if (run > best) best = run;
       prev = k;
     });
-    var totalCases = 0;
-    Object.keys(h).forEach(function (k) { totalCases += h[k]; });
-    return { current: cur, best: Math.max(best, cur), today: h[today] || 0, total: totalCases, history: h };
+    var total = Object.keys(read(LS.progress)).filter(function (k) { return k.indexOf('/cases/') !== -1; }).length;
+    var week = 0;
+    for (var i = 0; i < 7; i++) { var w = new Date(); w.setDate(w.getDate() - i); week += h[dayKey(w)] || 0; }
+    return { current: cur, best: Math.max(best, cur), today: h[today] || 0, total: total, week: week,
+      activeDays: dates.length, history: h, alive: !!h[today] };
+  }
+
+  function ring(pct, inner, big) {
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    return '<div class="ring' + (big ? ' big' : '') + (pct >= 100 ? ' full' : '') + '" style="--p:' + pct + '"><span>' + inner + '</span></div>';
+  }
+
+  var BADGES = [
+    { id: 'first', ic: '🌱', l: 'Premier cas', test: function (s) { return s.total >= 1; } },
+    { id: 'ten', ic: '📗', l: '10 cas', test: function (s) { return s.total >= 10; } },
+    { id: 'fifty', ic: '📘', l: '50 cas', test: function (s) { return s.total >= 50; } },
+    { id: 'hundred', ic: '🏅', l: '100 cas', test: function (s) { return s.total >= 100; } },
+    { id: 'half', ic: '🏆', l: 'Moitié du programme', test: function (s, t) { return t && s.total >= t / 2; } },
+    { id: 's3', ic: '🔥', l: '3 jours d\'affilée', test: function (s) { return s.best >= 3; } },
+    { id: 's7', ic: '⚡', l: '7 jours d\'affilée', test: function (s) { return s.best >= 7; } },
+    { id: 's30', ic: '👑', l: '30 jours d\'affilée', test: function (s) { return s.best >= 30; } },
+    { id: 'goal', ic: '🎯', l: 'Objectif du jour atteint', test: function (s) { return s.today >= dailyGoal(); } }
+  ];
+
+  function heatmap(h) {
+    // 18 semaines, colonnes = semaines (lundi en haut)
+    var weeks = 18, end = new Date(), start = new Date();
+    var dow = (end.getDay() + 6) % 7;
+    start.setDate(end.getDate() - dow - (weeks - 1) * 7);
+    var max = 1;
+    Object.keys(h).forEach(function (k) { if (h[k] > max) max = h[k]; });
+    var cols = '', months = '', lastM = -1;
+    for (var w = 0; w < weeks; w++) {
+      var col = '';
+      for (var d = 0; d < 7; d++) {
+        var day = new Date(start); day.setDate(start.getDate() + w * 7 + d);
+        if (d === 0 && day.getMonth() !== lastM) {
+          lastM = day.getMonth();
+          months += '<span style="grid-column:' + (w + 1) + '">' + day.toLocaleDateString('fr-FR', { month: 'short' }) + '</span>';
+        }
+        if (day > end) { col += '<i class="hm-cell hm-future"></i>'; continue; }
+        var k = dayKey(day), v = h[k] || 0;
+        var lvl = v === 0 ? 0 : v >= max * 0.75 ? 4 : v >= max * 0.5 ? 3 : v >= max * 0.25 ? 2 : 1;
+        col += '<i class="hm-cell hm-' + lvl + '" title="' + day.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' : ' + v + ' cas"></i>';
+      }
+      cols += '<div class="hm-col">' + col + '</div>';
+    }
+    return '<div class="hm"><div class="hm-months" style="grid-template-columns:repeat(' + weeks + ',1fr)">' + months + '</div>' +
+      '<div class="hm-grid">' + cols + '</div>' +
+      '<div class="hm-legend">Moins <i class="hm-cell hm-0"></i><i class="hm-cell hm-1"></i><i class="hm-cell hm-2"></i><i class="hm-cell hm-3"></i><i class="hm-cell hm-4"></i> Plus</div></div>';
+  }
+
+  function streakMsg(st, goal) {
+    if (st.today >= goal) return 'Objectif du jour atteint 🎉 Revenez demain pour prolonger la série.';
+    if (st.current >= 1 && !st.alive) return 'Faites un cas aujourd\'hui pour ne pas perdre votre série de ' + st.current + ' jour' + (st.current > 1 ? 's' : '') + ' !';
+    if (st.today > 0) return 'Encore ' + (goal - st.today) + ' cas pour atteindre l\'objectif du jour.';
+    return 'Faites un cas aujourd\'hui pour démarrer une série.';
   }
 
   function renderStreakWidgets() {
-    ['streak-app', 'streak-inline'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      var st = streakStats(), today = todayStr(), bars = [], max = 1, days = [];
-      for (var i = 13; i >= 0; i--) {
-        var d = new Date(); d.setDate(d.getDate() - i);
-        var k = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-        var v = st.history[k] || 0;
-        if (v > max) max = v;
-        days.push({ k: k, v: v });
-      }
-      days.forEach(function (d) {
-        var pct = d.v ? Math.round(d.v / max * 100) : 0;
-        bars.push('<div class="sk-col' + (d.k === today ? ' is-today' : '') + '" title="' + d.k + ' : ' + d.v + ' cas">' +
-          '<div class="sk-bar" style="height:' + (d.v ? Math.max(14, pct) : 6) + '%"></div></div>');
-      });
-      var flame = st.current >= 1 ? '🔥' : '💤';
-      var msg = st.current >= 3 ? 'Série impressionnante, continuez !'
-        : st.current === 1 ? 'C\'est parti — maintenez la série !'
-        : st.today > 0 ? 'Premier cas du jour fait. Continuez !'
-        : 'Faites un cas aujourd\'hui pour démarrer votre série.';
-      el.innerHTML =
-        '<div class="streak">' +
-        '<div class="streak-flame">' + flame + '</div>' +
-        '<div class="streak-main"><span class="streak-num">' + st.current + '</span>' +
-        '<span class="streak-unit">jour' + (st.current > 1 ? 's' : '') + ' de série</span>' +
-        '<span class="streak-msg">' + msg + '</span></div>' +
-        '<div class="streak-stats">' +
-        '<div class="st-stat"><span class="st-num">' + st.today + '</span><span class="st-label">aujourd\'hui</span></div>' +
-        '<div class="st-stat"><span class="st-num">' + st.best + '</span><span class="st-label">record</span></div>' +
-        '<div class="st-stat"><span class="st-num">' + st.total + '</span><span class="st-label">cas résolus</span></div>' +
+    var st = streakStats(), goal = dailyGoal();
+    // carte de la barre latérale
+    var sk = document.getElementById('sc-streak');
+    if (sk) {
+      sk.textContent = st.current + ' jour' + (st.current > 1 ? 's' : '');
+      var fl = document.getElementById('sc-flame');
+      if (fl) fl.classList.toggle('off', !st.alive);
+      var g = document.getElementById('sc-goal');
+      if (g) { g.innerHTML = ring(st.today / goal * 100, st.today + '/' + goal); g.title = 'Objectif du jour : ' + st.today + ' / ' + goal + ' cas'; }
+    }
+    var el = document.getElementById('streak-inline');
+    if (!el) return;
+    var total = parseInt(document.body.getAttribute('data-total-cases') || '0', 10);
+    var opts = [1, 3, 5, 10].map(function (n) { return '<option value="' + n + '"' + (n === goal ? ' selected' : '') + '>' + n + ' cas / jour</option>'; }).join('');
+    el.innerHTML =
+      '<div class="dash-top">' +
+        '<div class="dash-card dc-streak' + (st.alive ? ' alive' : '') + '">' +
+          '<div class="dc-flame">' + (st.current ? '🔥' : '💤') + '</div>' +
+          '<div><div class="dc-big">' + st.current + '<small> jour' + (st.current > 1 ? 's' : '') + '</small></div>' +
+          '<div class="dc-label">Série en cours · record ' + st.best + '</div>' +
+          '<div class="dc-msg">' + streakMsg(st, goal) + '</div></div>' +
         '</div>' +
-        '<div class="streak-chart">' + bars.join('') + '</div>' +
-        '</div>';
-    });
+        '<div class="dash-card dc-goal">' + ring(st.today / goal * 100, st.today + '<small>/ ' + goal + ' cas</small>', true) +
+          '<div><div class="dc-label">Objectif du jour</div>' +
+          '<select class="app-select dc-goal-sel" id="goal-sel" aria-label="Objectif du jour">' + opts + '</select></div>' +
+        '</div>' +
+        '<div class="dash-card dc-nums">' +
+          '<div><b>' + st.total + '</b><span>cas terminés' + (total ? ' sur ' + total : '') + '</span></div>' +
+          '<div><b>' + st.week + '</b><span>cette semaine</span></div>' +
+          '<div><b>' + st.activeDays + '</b><span>jours actifs</span></div>' +
+          '<div><b>' + (total ? Math.round(st.total / total * 100) : 0) + ' %</b><span>du programme</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="app-panel"><div class="panel-head"><h3>Activité</h3><span class="chip plain">18 dernières semaines</span></div>' + heatmap(st.history) + '</div>' +
+      '<div class="app-panel"><div class="panel-head"><h3>Badges</h3></div><div class="badges">' +
+        BADGES.map(function (b) { var ok = b.test(st, total); return '<div class="badge' + (ok ? ' got' : '') + '" title="' + (ok ? 'Obtenu' : 'À débloquer') + '"><span>' + b.ic + '</span>' + b.l + '</div>'; }).join('') +
+      '</div></div>';
+    var sel = document.getElementById('goal-sel');
+    if (sel) sel.addEventListener('change', function () { var x = extra(); x.goal = parseInt(sel.value, 10); saveExtra(x); renderStreakWidgets(); });
   }
 
   /* ------------------------------------------------------------ 6/9. coches + barres */
@@ -316,6 +452,7 @@
   }
 
   function refreshProgress() { markTiles(); updateBars(); renderStreakWidgets(); }
+  document.addEventListener('ccm:progress', function () { refreshProgress(); });
 
   /* ------------------------------------------------------------ 7. radar (SVG pur) */
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -367,24 +504,40 @@
       var favStore = read(LS.fav), progStore = read(LS.progress);
       var doneCases = 0, favCount = 0, html = '';
 
-      /* favoris */
-      var favHtml = [];
-      Object.keys(favStore).sort(function (a, b) { return favStore[a] - favStore[b]; }).forEach(function (k) {
-        var rel = null;
-        data.parts.forEach(function (p) { p.sections.forEach(function (sec) { sec.cases.forEach(function (c) {
-          var u = normRel(c);
-          if (k.slice(-u.length) === u) rel = c; }); }); });
-        if (!rel) return;
-        favCount++;
-        var url = normRel(rel);
+      /* reprendre */
+      var ex = extra(), order = [];
+      data.parts.forEach(function (p) { p.sections.forEach(function (sec) { sec.cases.forEach(function (c) { order.push({ c: c, p: p, sec: sec }); }); }); });
+      function labelOf(rel) {
         var name = rel.replace(/^.*\//, '').replace(/\.md$/, '');
         var mm = name.match(/^cas-(\d+)-(\d+)$/);
-        var label = mm ? 'Cas ' + mm[1] + '.' + parseInt(mm[2], 10) : name;
-        favHtml.push('<a class="result-item" href="' + url + '"><div class="ri-head"><span>★</span> ' + esc(label) +
-          '<span class="chip plain" style="margin-left:auto">' + esc(data.parts.filter(function(p){return rel.indexOf(p.slug)!==-1;})[0] ? data.parts.filter(function(p){return rel.indexOf(p.slug)!==-1;})[0].title : '') + '</span></div></a>');
+        return mm ? 'Cas ' + mm[1] + '.' + parseInt(mm[2], 10) : name;
+      }
+      var nextTodo = null;
+      for (var oi = 0; oi < order.length; oi++) { if (!keyMatches(progStore, normRel(order[oi].c))) { nextTodo = order[oi]; break; } }
+      html += '<div class="resume-row">';
+      if (ex.last && ex.last.u) {
+        html += '<a class="resume-card" href="' + esc(ex.last.u) + '"><span class="rc-k">Reprendre</span><b>' + esc(ex.last.l || 'Dernier cas') + '</b>' +
+          '<span class="rc-sub">' + esc(ex.last.c || '') + '</span><span class="rc-go">Continuer →</span></a>';
+      }
+      if (nextTodo) {
+        html += '<a class="resume-card alt" href="' + normRel(nextTodo.c) + '"><span class="rc-k">Prochain cas non fait</span><b>' + esc(labelOf(nextTodo.c)) + '</b>' +
+          '<span class="rc-sub">' + nextTodo.p.icon + ' ' + esc(nextTodo.sec.title) + '</span><span class="rc-go">Commencer →</span></a>';
+      }
+      html += '</div>';
+
+      /* à revoir */
+      var favHtml = [], RIC = { ok: '✅', mid: '🤔', ko: '❌' };
+      Object.keys(favStore).sort(function (a, b) { return favStore[b] - favStore[a]; }).forEach(function (k) {
+        var hit = null;
+        order.forEach(function (o) { var u = normRel(o.c); if (k.slice(-u.length) === u) hit = o; });
+        if (!hit) return;
+        favCount++;
+        var r = ex.rating[k];
+        favHtml.push('<a class="result-item" href="' + normRel(hit.c) + '"><div class="ri-head"><span>' + (r ? RIC[r] : '★') + '</span> ' + esc(labelOf(hit.c)) +
+          '<span class="chip plain" style="margin-left:auto">' + hit.p.icon + ' ' + esc(hit.sec.title) + '</span></div></a>');
       });
-      html += '<div class="app-panel"><h3 style="margin:0 0 10px">★ Favoris / cas à revoir <span class="chip plain">' + favCount + '</span></h3>' +
-        (favHtml.length ? favHtml.join('') : '<p style="color:var(--text-3);font-size:13.5px">Aucun favori pour l\'instant. Épinglez un cas depuis sa page (bouton « ☆ Épingler ce cas »).</p>') + '</div>';
+      html += '<div class="app-panel"><div class="panel-head"><h3>★ À revoir</h3><span class="chip plain">' + favCount + '</span></div>' +
+        (favHtml.length ? favHtml.join('') : '<p class="muted">Rien à revoir. Les cas notés « Partiel » ou « Raté » à la fin du corrigé arrivent ici automatiquement.</p>') + '</div>';
 
       /* annotations */
       var notesStore = read(LS.notes);
@@ -450,7 +603,6 @@
         '<ul class="weak-list">' + weakHtml + '</ul></div>';
 
       app.innerHTML = html;
-      renderStreakWidgets();
     }
   }
 
@@ -465,11 +617,29 @@
     var app = document.getElementById('search-app');
     if (!app || app.dataset.ready === '1') return;
     app.dataset.ready = '1';
-    loadAsset('search-index.json').then(build).catch(function (e) {
-      app.innerHTML = '<p>Impossible de charger l\'index de recherche.</p>';
+    loadAsset('search-index.json').then(function (d) { build(d, false); }).catch(function () {
+      // non abonné : index public (titres, tags, accroche) au lieu du texte intégral
+      Promise.all([loadAsset('suggest.json'), loadAsset('cases.json')]).then(function (r) {
+        var items = r[0].items;
+        build({
+          parts: r[1].parts,
+          cases: items.filter(function (i) { return i.k === 'c'; }).map(function (i) {
+            return { p: i.p, s: i.s, l: i.l, g: i.g || [], t: [i.c, i.t].filter(Boolean).join(' — '), url: i.u };
+          }),
+          tags: items.filter(function (i) { return i.k === 't'; }).map(function (i) { return { n: i.l, c: i.n }; })
+        }, true);
+      }).catch(function () {
+        app.innerHTML = '<p>Impossible de charger l\'index de recherche.</p>';
+      });
     });
 
-    function build(data) {
+    function build(data, limited) {
+      if (limited) {
+        var note = document.createElement('div');
+        note.className = 'search-limited';
+        note.innerHTML = '🔒 Vous cherchez dans les <b>titres, chapitres et mots-clés</b>. La recherche dans le <b>texte intégral</b> des cas (corrigés compris) est réservée aux abonnés. <a href="' + BASE + '/tarifs/">Voir les offres →</a>';
+        app.insertBefore(note, app.firstChild);
+      }
       var cases = data.cases.map(function (c) {
         var x = Object.assign({}, c);
         x._n = normText(x.t);
@@ -522,6 +692,21 @@
         return c.g.map(function (g) { return '<span class="ri-tag">' + esc(g) + '</span>'; }).join('');
       }
 
+      var params = new URLSearchParams(location.search);
+      if (params.get('q')) { input.value = params.get('q'); state.q = normText(input.value.trim()); }
+      if (params.get('tag')) {
+        var tg = params.get('tag');
+        var found = false;
+        tagRow.querySelectorAll('.tag-chip').forEach(function (b) { if (b.textContent === tg) { b.classList.add('on'); found = true; } });
+        if (!found) {
+          var tb = document.createElement('button');
+          tb.type = 'button'; tb.className = 'tag-chip on'; tb.textContent = tg;
+          tb.addEventListener('click', function () { var i = state.tags.indexOf(tg); if (i !== -1) state.tags.splice(i, 1); tb.remove(); run(); });
+          tagRow.insertBefore(tb, tagRow.firstChild);
+        }
+        state.tags.push(tg);
+      }
+
       function run() {
         var res = cases.filter(function (c) {
           if (state.part && c.p !== state.part) return false;
@@ -534,7 +719,7 @@
         results.innerHTML = res.slice(0, 60).map(function (c) {
           var p = data.parts.filter(function (x) { return x.slug === c.p; })[0];
           var sec = p ? p.sections.filter(function (x) { return x.slug === c.s; })[0] : null;
-          var url = BASE + '/' + c.f.replace(/\.md$/, '') + '/';
+          var url = c.url || (BASE + '/' + c.f.replace(/\.md$/, '') + '/');
           return '<a class="result-item" href="' + url + '">' +
             '<div class="ri-head"><span>' + (p ? p.icon : '📄') + '</span> ' + esc(c.l) +
             '<span class="chip plain" style="margin-left:auto">' + (sec ? esc(sec.title) : '') + '</span></div>' +
@@ -546,188 +731,17 @@
     }
   }
 
-  /* ------------------------------------------------------------ 10. impression */
-  function renderPrintPage() {
-    var app = document.getElementById('print-app');
-    if (!app || app.dataset.ready === '1') return;
-    app.dataset.ready = '1';
-    loadAsset('cases.json').then(build).catch(function (e) {
-      app.innerHTML = '<p>Erreur : ' + (e && e.message ? e.message : e) + '</p>';
-    });
-
-    function build(data) {
-      var preChap = new URLSearchParams(location.search).get('c') || '';
-      var prePart = preChap.slice(-2) === '/*' ? preChap.slice(0, -2) : '';
-      var html = '<p style="font-size:13px;color:var(--text-3);margin:0 0 14px">Cochez les chapitres ou les cas à imprimer. Le PDF final contient les questions <b>et</b> les corrigés, sans menus.</p>';
-      data.parts.forEach(function (p) {
-        html += '<div class="card" style="margin-bottom:16px"><div class="pc-head" style="margin-bottom:8px">' +
-          '<div class="pc-icon">' + p.icon + '</div><div><div class="card-title">' + esc(p.roman) + ' · ' + esc(p.title) + '</div>' +
-          '<div style="font-size:12px;color:var(--text-3)">' + p.count + ' cas</div></div>' +
-          '<button type="button" class="btn btn-sm btn-soft pr-part" style="margin-left:auto">Tout cocher</button></div>';
-        p.sections.forEach(function (sec) {
-          var checked = (preChap === (p.slug + '/' + sec.slug) || prePart === p.slug) ? ' checked' : '';
-          html += '<div class="print-row"><label><input type="checkbox" class="pr-chap" data-part="' + p.slug + '"' + checked +
-            '><span><b>' + esc(sec.title) + '</b></span></label><span class="pr-count">' + sec.count + ' cas</span>' +
-            '<button type="button" class="btn btn-sm btn-ghost pr-expand">détails ▾</button></div>';
-          html += '<div class="pr-cases" style="display:none;padding:2px 0 10px 34px">';
-          sec.cases.forEach(function (c) {
-            var name = c.replace(/^.*\//, '').replace(/\.md$/, '');
-            var mm = name.match(/^cas-(\d+)-(\d+)$/);
-            var label = mm ? 'Cas ' + mm[1] + '.' + parseInt(mm[2], 10) : name;
-            html += '<div class="print-row" style="padding:7px 14px;margin-bottom:6px"><label><input type="checkbox" class="pr-case" data-url="' + BASE + '/' + c.replace(/\.md$/, '') + '/">' + esc(label) + '</label></div>';
-          });
-          html += '</div>';
-        });
-        html += '</div>';
-      });
-      html += '<div class="print-actions">' +
-        '<button type="button" class="btn" id="pr-clear">Tout décocher</button>' +
-        '<button type="button" class="btn btn-primary btn-lg" id="pr-go">🖨️ Imprimer la sélection</button></div>';
-      app.innerHTML = html;
-
-      app.querySelectorAll('.pr-expand').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var box = b.closest('.print-row').nextElementSibling;
-          var open = box.style.display === 'none';
-          box.style.display = open ? 'block' : 'none';
-          b.textContent = open ? 'replier ▴' : 'détails ▾';
-        });
-      });
-      app.querySelectorAll('.pr-chap').forEach(function (cb) {
-        cb.addEventListener('change', function () { /* la sélection pilote les cases cochées */ });
-      });
-      app.querySelectorAll('.pr-part').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var card = b.closest('.card');
-          var boxes = card.querySelectorAll('.pr-chap');
-          var all = Array.prototype.every.call(boxes, function (x) { return x.checked; });
-          boxes.forEach(function (x) { x.checked = !all; });
-        });
-      });
-      document.getElementById('pr-clear').addEventListener('click', function () {
-        app.querySelectorAll('input[type="checkbox"]').forEach(function (x) { x.checked = false; });
-      });
-
-      document.getElementById('pr-go').addEventListener('click', function () {
-        var urls = [];
-        // chapitres cochés -> tous leurs cas
-        app.querySelectorAll('.pr-chap:checked').forEach(function (cb) {
-          var part = cb.getAttribute('data-part');
-          var row = cb.closest('.print-row');
-          var title = row.querySelector('b').textContent;
-          var p = data.parts.filter(function (x) { return x.slug === part; })[0];
-          var sec = p.sections.filter(function (s) { return s.title === title; })[0];
-          if (sec) sec.cases.forEach(function (c) {
-            urls.push(BASE + '/' + c.replace(/\.md$/, '') + '/');
-          });
-        });
-        app.querySelectorAll('.pr-case:checked').forEach(function (cb) {
-          var u = cb.getAttribute('data-url');
-          if (urls.indexOf(u) === -1) urls.push(u);
-        });
-        if (!urls.length) { toast('Cochez au moins un cas ou un chapitre.'); return; }
-        printUrls(urls);
-      });
-
-      function printUrls(urls) {
-        var btn = document.getElementById('pr-go');
-        btn.disabled = true; btn.textContent = '⏳ Préparation (' + urls.length + ')…';
-        var container = document.getElementById('print-container');
-        container.innerHTML = '';
-        var chain = Promise.resolve();
-        urls.forEach(function (u) {
-          chain = chain.then(function () {
-            return fetch(u).then(function (r) { return r.text(); }).then(function (t) {
-              var doc = new DOMParser().parseFromString(t, 'text/html');
-              var content = doc.querySelector('.case-content');
-              var head = doc.querySelector('.case-h1');
-              var h = document.createElement('div');
-              h.className = 'print-chunk';
-              h.innerHTML = '<div class="print-casehead"><span>Les Cas Cliniques de Microbiologie — Résidanat en Algérie</span><span>Dr. Wail NAMOUNE</span></div>' +
-                (head ? '<h2 style="font-size:16pt;margin:0 0 10px">' + esc(head.textContent) + '</h2>' : '') +
-                (content ? content.innerHTML : '');
-              h.style.pageBreakAfter = 'always';
-              container.appendChild(h);
-            });
-          });
-        });
-        chain.then(function () {
-          container.style.display = 'block';
-          document.body.classList.add('printing-selection');
-          btn.disabled = false; btn.textContent = '🖨️ Imprimer la sélection';
-          window.print();
-          setTimeout(function () {
-            container.style.display = 'none'; container.innerHTML = '';
-            document.body.classList.remove('printing-selection');
-          }, 500);
-        }).catch(function () {
-          btn.disabled = false; btn.textContent = '🖨️ Imprimer la sélection';
-          toast('Erreur pendant la préparation du PDF.');
-        });
-      }
-    }
-  }
-
-  /* impression de la sélection : cacher la page, ne montrer que le conteneur */
-  var style = document.createElement('style');
-  style.textContent = '@media print{body.printing-selection>*:not(#print-container){display:none!important}body.printing-selection #print-container{display:block!important}#print-container .corrige-hint,#print-container .corrige-arrow{display:none}}';
-  document.head.appendChild(style);
-
-  /* ------------------------------------------------------------ fiche : impression */
-  function initFichePrint() {
-    var b = document.getElementById('fiche-print');
-    if (!b) return;
-    b.addEventListener('click', function () {
-      document.documentElement.classList.add('printing-fiche');
-      setTimeout(function () {
-        window.print();
-        setTimeout(function () { document.documentElement.classList.remove('printing-fiche'); }, 400);
-      }, 50);
-    });
-    var dl = document.getElementById('fiche-download');
-    if (dl) {
-      dl.addEventListener('click', function () {
-        var sheet = document.querySelector('.fiche-sheet');
-        if (!sheet) return;
-        var w = window.open('', '_blank');
-        var css = Array.prototype.map.call(document.querySelectorAll('style'), function (s) { return s.textContent; }).join('\n');
-        var ficheCss = css.substring(css.indexOf('/* feuille fiche'), css.indexOf('/* ============================================================ RADAR'));
-        w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>' + document.title + '</title><style>' + ficheCss + '</style></head><body>' + sheet.outerHTML + '</body></html>');
-        w.document.close();
-      });
-    }
-  }
-
-  /* ------------------------------------------------------------ raccourci « / » */
-  function initShortcut() {
-    document.addEventListener('keydown', function (e) {
-      if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) {
-        var a = document.querySelector('.hdr-search');
-        if (a) { e.preventDefault(); a.click(); }
-      }
-    });
-  }
-
   /* ------------------------------------------------------------ init */
   function init() {
     initTheme();
     initMobile();
-    initShortcut();
-    initFichePrint();
     var page = document.body.getAttribute('data-page') || '';
     setupCase();
     addCaseToolbar();
     renderStreakWidgets();
     renderProgressPage();
     renderSearchPage();
-    renderPrintPage();
     refreshProgress();
-    // impression d'un chapitre depuis /cases/
-    document.querySelectorAll('[data-print-chapter]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        location.href = BASE + '/impression/?c=' + b.getAttribute('data-print-chapter');
-      });
-    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
