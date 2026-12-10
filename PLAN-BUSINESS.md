@@ -117,3 +117,16 @@ Le seuil de rentabilité est atteint avec **moins de 10 abonnés annuels** si vo
 ## 10. Nom de la plateforme
 
 Propositions : **MicroClinic** (clair, FR/EN, retenu provisoirement dans le site), **PetriMed**, **Gram**, **MicroDZ**, **Antibiogramme.dz**. Vérifiez la disponibilité du domaine (.com / .dz) et des pages réseaux sociaux avant de décider. Le nom se change à un seul endroit : `BRAND` dans `src/lib/structure.ts`.
+
+## 11. Checklist de lancement (mise à jour)
+
+Fait : vitrine, blog, tarifs, comptes Supabase, synchronisation, paywall Cloudflare, paiement BaridiMob/CCP, admin.
+
+Avant le lancement :
+1. **Passer le dépôt GitHub en privé** (sinon tout le contenu reste lisible gratuitement sur GitHub).
+2. **Expéditeur d'e-mails** (Resend ou Brevo) relié à Supabase — l'envoi intégré est limité à quelques e-mails/heure.
+3. **Pages légales** : CGV, confidentialité, mentions légales, avertissement médical (besoin : statut, e-mail de contact).
+4. **Finition design** : photo + bio de l'auteur, captures réelles, témoignages.
+5. **Nom de domaine** (ex. microclinic.dz / .com) + nom du titulaire du compte à confirmer sur la page de paiement.
+
+Après le lancement : alerte e-mail à chaque nouveau reçu, articles de blog hebdomadaires, Chargily (CIB/Edahabia) une fois l'entreprise enregistrée.
