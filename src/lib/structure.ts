@@ -16,7 +16,8 @@ export interface Part {
 }
 
 export const parts = struct as Part[];
-export const BASE = '/Cas-Clinique-Microbio';
+/** Préfixe des URL : « /Cas-Clinique-Microbio » sur GitHub Pages, « » (vide) à la racine d'un domaine. */
+export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const AUTHOR = 'Dr. Wail NAMOUNE';
 /** Nom de la marque : à changer ici une fois le nom définitif choisi. */
 export const BRAND = 'MicroClinic';
