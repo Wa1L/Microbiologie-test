@@ -324,14 +324,57 @@ import { germText } from '../lib/germs.js';
     paintBar();
   }
 
-  /* ---- tableaux larges : indication de défilement */
+  /* tableaux larges : cadre avec fondu à droite (reste à lire) et à gauche (déjà défilé), 1re colonne fixe (CSS) */
   function setupTables(root) {
+    var ro = 'ResizeObserver' in window ? new ResizeObserver(function (es) { es.forEach(function (e) { if (e.target._chk) e.target._chk(); }); }) : null;
     root.querySelectorAll('.tbl-x').forEach(function (w) {
-      function check() { w.classList.toggle('scrolls', w.scrollWidth > w.clientWidth + 4); w.classList.toggle('at-end', w.scrollLeft + w.clientWidth >= w.scrollWidth - 4); }
-      w.addEventListener('scroll', check, { passive: true });
-      addEventListener('resize', check);
-      check();
+      if (w._chk) return;
+      if (!w.parentElement.classList.contains('tbl-frame')) {
+        var f = document.createElement('div'); f.className = 'tbl-frame';
+        w.parentNode.insertBefore(f, w); f.appendChild(w);
+      }
+      var frame = w.parentElement;
+      w._chk = function () {
+        var over = w.scrollWidth > w.clientWidth + 4;
+        frame.classList.toggle('scrolls', over);
+        frame.classList.toggle('more-r', over && w.scrollLeft + w.clientWidth < w.scrollWidth - 4);
+        frame.classList.toggle('more-l', over && w.scrollLeft > 4);
+        var fc = w.querySelector('tr > :first-child');
+        frame.style.setProperty('--first-col', (fc && getComputedStyle(fc).position === 'sticky' ? fc.offsetWidth : 0) + 'px');
+      };
+      w.addEventListener('scroll', w._chk, { passive: true });
+      if (ro) { ro.observe(w); var t = w.querySelector('table'); if (t) ro.observe(t); }
+      else addEventListener('resize', w._chk);
+      w._chk();
     });
+  }
+  /* fiches : petits tableaux défilables ; tableaux d'espèces en fiches empilées sur téléphone */
+  function setupFicheTables() {
+    var sheet = document.querySelector('.fiche-sheet');
+    if (!sheet) return;
+    sheet.querySelectorAll('table.mt').forEach(function (t) {
+      if (t.parentElement.classList.contains('tbl-x')) return;
+      var w = document.createElement('div'); w.className = 'tbl-x';
+      t.parentNode.insertBefore(w, t); w.appendChild(t);
+    });
+    sheet.querySelectorAll('table.sp').forEach(function (t) {
+      var rows = t.rows; if (!rows.length) return;
+      var heads = Array.prototype.map.call(rows[0].cells, function (c) { return (c.textContent || '').replace(/\s+/g, ' ').trim(); });
+      if (!rows[0].querySelector('th')) return;
+      rows[0].classList.add('sp-head');
+      for (var r = 1; r < rows.length; r++) {
+        var col = 0;
+        Array.prototype.forEach.call(rows[r].cells, function (c) {
+          var h = heads[col] || ''; col += c.colSpan || 1;
+          c.setAttribute('data-l', h);
+          var txt = (c.textContent || '').trim();
+          if (txt.length > 34 || /int[ée]r[êe]t|clinique|pathologie|remarque/i.test(h)) c.classList.add('sp-long');
+          if (!txt || txt === '–' || txt === '-') c.classList.add('sp-nil');
+        });
+      }
+      t.classList.add('sp-cards');
+    });
+    setupTables(sheet);
   }
 
   function setupCase() {
@@ -361,7 +404,7 @@ import { germText } from '../lib/germs.js';
     summary.className = 'corrige-summary';
     summary.innerHTML = '<span class="corrige-icon">' + icon('cases') + '</span>' +
       '<span class="corrige-text"><span class="corrige-label">Afficher le corrigé</span>' + (kind ? '<span class="cg-kind">' + (kind === 'proposé' ? 'proposé par l\'auteur' : 'officiel') + '</span>' : '') +
-      '<span class="corrige-hint">Répondez d\'abord aux questions, puis vérifiez · touche <kbd>C</kbd></span></span>' +
+      '<span class="corrige-hint">Répondez d\'abord aux questions, puis vérifiez<span class="kbd-only"> · touche <kbd>C</kbd></span></span></span>' +
       '<span class="corrige-arrow">' + icon('chevron') + '</span>';
     var body = document.createElement('div');
     body.className = 'corrige-body';
@@ -1081,6 +1124,7 @@ import { germText } from '../lib/germs.js';
   function init() {
     var page = document.body.getAttribute('data-page') || '';
     setupCase();
+    setupFicheTables();
     addCaseToolbar();
     renderStreakWidgets();
     renderProgressPage();

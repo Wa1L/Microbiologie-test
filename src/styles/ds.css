@@ -772,10 +772,15 @@ details[open] .cg-kind { background: var(--accent-soft); color: var(--accent-ink
 td.sir-s .sir-chip { background: var(--ok-soft); color: var(--ok); }
 td.sir-i .sir-chip { background: var(--warn-soft); color: var(--warn); }
 td.sir-r .sir-chip { background: var(--bad-soft); color: var(--bad); }
+.tbl-frame { position: relative; margin: 12px 0; }
+.tbl-frame > .tbl-x { margin: 0; }
+.tbl-frame::before, .tbl-frame::after { content: ''; position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 2; }
+.tbl-frame::after { right: 0; background: linear-gradient(to left, var(--card), transparent); }
+.tbl-frame::before { left: var(--first-col, 0px); background: linear-gradient(to right, rgba(20, 26, 46, .10), transparent); width: 12px; }
+.tbl-frame.more-r::after, .tbl-frame.more-l::before { opacity: 1; }
 @media (max-width: 760px) {
-  .tbl-x td:first-child, .tbl-x th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--border); }
-  .tbl-x.scrolls::before { content: 'Faites défiler →'; display: block; position: sticky; left: 0; font-size: 13px; color: var(--text-3); font-weight: 600; margin-bottom: 4px; }
-  .tbl-x.scrolls.at-end::before { content: '← Faites défiler'; }
+  .tbl-frame.scrolls .tbl-x td:first-child, .tbl-frame.scrolls .tbl-x th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--border); }
+  .tbl-frame.scrolls .tbl-x tr:nth-child(even) td:first-child { background: var(--card); }
 }
 
 /* fiches liées */
@@ -871,3 +876,40 @@ td.sir-r .sir-chip { background: var(--bad-soft); color: var(--bad); }
 .pw-eye .i-hide, .pw-eye[aria-pressed="true"] .i-show { display: none; }
 .pw-eye[aria-pressed="true"] .i-hide { display: block; }
 .google-btn .ic { width: 18px; height: 18px; }
+
+/* ============================================================ FICHES SUR TÉLÉPHONE : tableaux */
+@media (max-width: 640px) {
+  body.fiche-fluid .fiche-sheet table.sp.sp-cards { display: block; border: 0; background: none; overflow: visible; margin: 0 0 14px; font-size: 15px !important; }
+  body.fiche-fluid .fiche-sheet table.sp-cards tbody { display: grid; gap: 10px; }
+  body.fiche-fluid .fiche-sheet table.sp-cards tr.sp-head { display: none; }
+  body.fiche-fluid .fiche-sheet table.sp-cards tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; background: var(--card);
+    border: 1px solid var(--border); border-left: 3px solid #6b2a78; border-radius: 12px; padding: 12px 14px; }
+  body.fiche-fluid .fiche-sheet table.sp-cards td { display: block; padding: 0; border: 0; font-size: 15px; line-height: 1.45; width: auto !important; }
+  body.fiche-fluid .fiche-sheet table.sp-cards td::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-3); margin-bottom: 1px; }
+  body.fiche-fluid .fiche-sheet table.sp-cards td:first-child { grid-column: 1 / -1; font-size: 17px; font-weight: 700; }
+  body.fiche-fluid .fiche-sheet table.sp-cards td:first-child::before { content: none; }
+  body.fiche-fluid .fiche-sheet table.sp-cards td.sp-long { grid-column: 1 / -1; }
+  body.fiche-fluid .fiche-sheet table.sp-cards td.sp-nil { color: var(--text-3); }
+  body.fiche-fluid .fiche-sheet .tbl-x table { display: table; overflow: visible; font-size: 14px !important; }
+  body.fiche-fluid .fiche-sheet .tbl-x td, body.fiche-fluid .fiche-sheet .tbl-x th { font-size: 14px !important; padding: 6px 8px; }
+  body.fiche-fluid .fiche-sheet .tbl-frame::after { background: linear-gradient(to left, var(--card), transparent); }
+}
+
+/* ============================================================ ÉCRANS TACTILES : pas de raccourcis clavier */
+@media (hover: none) and (pointer: coarse) {
+  .kbd-help, .kbd-only, .sb-kbd, kbd.kbd-hint { display: none !important; }
+}
+
+/* ============================================================ EN-TÊTE TÉLÉPHONE : marges symétriques, « S'abonner » compact */
+@media (max-width: 759px) {
+  .tb-in, html.authed .tb-in { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+}
+@media (max-width: 420px) {
+  .tb-actions, html.authed .tb-actions { gap: 4px; }
+  .tb-icon { width: 36px; height: 36px; }
+  .tb-login { padding: 8px 4px; font-size: 14px; }
+  .tb-sub { min-height: 36px; padding: 0 12px; font-size: 14px; }
+}
+@media (max-width: 340px) {
+  html.guest .tb-login { display: none; }
+}
