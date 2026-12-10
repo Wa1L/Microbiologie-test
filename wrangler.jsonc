@@ -2,5 +2,7 @@
   // Déploiement Cloudflare (Workers Builds) : sert le site statique construit dans dist/
   "name": "microclinic",
   "compatibility_date": "2026-12-01",
+  // Adresse publique *.workers.dev activée (en attendant un nom de domaine)
+  "workers_dev": true,
   "assets": { "directory": "./dist" }
 }
