@@ -2,37 +2,87 @@
 import Site from '../layouts/Site.astro';
 import { BASE, totalCases } from '../lib/structure';
 import { icon } from '../lib/icons.js';
+import access from '../lib/access.json';
+import { getCollection } from 'astro:content';
+const totalFiches = (await getCollection('fiches')).length;
+const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n).replace(/\u202f/g, ' ');
+const pct = (m: number, y: number) => Math.round((1 - y / (m * 12)) * 100);
+// L'ordre d'affichage met la formule recommandée au centre.
 const plans = [
-  { name: 'Gratuit', price: '0 DA', year: 'Pour découvrir', items: ['Blog et articles', 'Cas et fiches en accès libre', 'Compte et progression synchronisée'], cta: 'Créer un compte', href: `${BASE}/connexion/`, hot: false },
-  { name: 'Fiches de cours', price: '800 DA', per: '/ mois', year: '6 500 DA / an', items: ['Toutes les fiches de systématique', 'Lecture en ligne sur tous vos appareils', 'Mises à jour incluses'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=fiches&period=yearly`, hot: false },
-  { name: 'Cas cliniques', price: '1 200 DA', per: '/ mois', year: '9 500 DA / an', items: [`${totalCases} cas corrigés`, 'Suivi de progression, favoris, notes', 'Nouveaux cas inclus'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=cas&period=yearly`, hot: false },
-  { name: 'Pack complet', price: '1 500 DA', per: '/ mois', year: '12 000 DA / an (−33 %)', items: ['Fiches + cas cliniques', 'Blog complet', 'Toutes les mises à jour'], cta: 'Choisir', href: `${BASE}/abonnement/?plan=pack&period=yearly`, hot: true },
+  { id: 'fiches', name: 'Fiches de cours', m: 800, y: 6500, items: [`Les ${totalFiches} fiches de systématique`, 'Lecture en ligne sur 2 appareils', 'Mises à jour incluses'] },
+  { id: 'pack', name: 'Pack complet', m: 1500, y: 12000, hot: true, items: ['Toutes les fiches de cours', `Les ${totalCases} cas cliniques corrigés`, 'Progression, révisions espacées, notes', 'Toutes les mises à jour'] },
+  { id: 'cas', name: 'Cas cliniques', m: 1200, y: 9500, items: [`${totalCases} cas corrigés`, 'Progression, favoris, notes', 'Nouveaux cas inclus'] },
+];
+const yes = icon('check', 'cmp-y'), no = '<span class="cmp-n">—</span>';
+const rows: [string, boolean[]][] = [
+  ['Blog et articles', [true, true, true, true, true]],
+  ['Cas et fiches en accès libre', [true, true, true, true, true]],
+  ['Progression synchronisée', [true, true, true, true, true]],
+  [`Toutes les fiches (${totalFiches})`, [false, true, false, true, true]],
+  [`Tous les cas cliniques (${totalCases})`, [false, false, true, true, true]],
+  ['Recherche dans tout le contenu', [false, true, true, true, true]],
 ];
 const faq = [
   ['Comment payer ?', "Par virement BaridiMob ou CCP : vous choisissez une formule, effectuez le virement avec votre code de référence et envoyez le reçu. Votre abonnement est activé après vérification."],
   ['Quand mon abonnement est-il activé ?', "Dès que le reçu est vérifié, en général dans la journée."],
+  ['Que se passe-t-il à la fin de mon abonnement ?', "Rien n'est prélevé automatiquement : votre accès s'arrête et votre progression est conservée. Vous pouvez renouveler à tout moment depuis « Mon compte »."],
   ["C'est pour qui ?", "Les résidents en DEMS Microbiologie, ainsi que les étudiants et internes qui veulent consolider leurs bases."],
   ['Puis-je partager mon compte ?', "Non : un abonnement est personnel et limité à 2 appareils."],
 ];
+void access;
 ---
 <Site title="Tarifs" active="tarifs" description="Abonnements mensuels et annuels aux fiches de cours et aux cas cliniques de microbiologie.">
   <section class="mk-section">
-    <div class="mk-wrap">
+    <div class="mk-wrap" id="pricing" data-period="yearly">
       <p id="locked-note" class="mk-note" hidden style="margin:0 0 24px"><Fragment set:html={icon('lock')} /> Ce contenu fait partie de l'abonnement. Choisissez la formule qui vous convient ci-dessous.</p>
       <h1 class="mk-h2">Tarifs simples, sans surprise</h1>
-      <p class="mk-sub">Mensuel ou annuel. L'annuel revient à environ 1 000 DA par mois. Paiement simple par BaridiMob ou CCP.</p>
-      <div class="mk-price">
+      <p class="mk-sub">Paiement unique par BaridiMob ou CCP, sans renouvellement automatique.</p>
+
+      <div class="seg period-seg" role="group" aria-label="Durée">
+        <button type="button" data-per="monthly" aria-pressed="false">Mensuel</button>
+        <button type="button" data-per="yearly" class="on" aria-pressed="true">Annuel <span class="n save-n">jusqu'à −34 %</span></button>
+      </div>
+
+      <div class="price-grid">
         {plans.map((p) => (
           <div class={`mk-plan${p.hot ? ' hot' : ''}`}>
+            {p.hot && <span class="plan-flag">Recommandé</span>}
             <h3>{p.name}</h3>
-            <div class="mk-amount">{p.price} {p.per && <small>{p.per}</small>}</div>
-            <div class="mk-year">{p.year}</div>
+            <div class="mk-amount per-m">{fmt(p.m)} DA <small>/ mois</small></div>
+            <div class="mk-amount per-y">{fmt(p.y)} DA <small>/ an</small></div>
+            <div class="mk-year per-y">soit {fmt(Math.round(p.y / 12 / 10) * 10)} DA / mois · <b class="save">−{pct(p.m, p.y)} %</b> par rapport au mensuel</div>
+            <div class="mk-year per-m">ou {fmt(p.y)} DA / an (−{pct(p.m, p.y)} %)</div>
             <ul>{p.items.map((i) => <li>{i}</li>)}</ul>
-            {p.href ? <a class={`mk-btn${p.hot ? ' is-main' : ' ghost'}`} href={p.href}>{p.cta}</a> : <span class="mk-btn ghost" aria-disabled="true">{p.cta}</span>}
+            <a class={`mk-btn${p.hot ? ' is-main' : ' ghost'}`} data-plan={p.id} href={`${BASE}/abonnement/?plan=${p.id}&period=yearly`}>Choisir</a>
           </div>
         ))}
       </div>
-      <p class="mk-meta" style="margin-top:20px">Offre spéciale : <b>Pass DEMS Microbiologie</b> — 7 000 DA pour 6 mois, fiches + cas. <a href={`${BASE}/abonnement/?plan=pass_dems&period=pass`}>Choisir le Pass</a></p>
+
+      <div class="mk-plan pass-card">
+        <div class="pass-main">
+          <span class="plan-flag alt">Avant l'examen</span>
+          <h3>Pass DEMS Microbiologie</h3>
+          <p>Tout le contenu — fiches et cas cliniques — pendant 6 mois, pour la dernière ligne droite avant le DEMS.</p>
+        </div>
+        <div class="pass-side">
+          <div class="mk-amount">7 000 DA <small>/ 6 mois</small></div>
+          <div class="mk-year">soit environ 1 170 DA / mois, au lieu de 1 500 DA en mensuel</div>
+          <a class="mk-btn ghost" href={`${BASE}/abonnement/?plan=pass_dems&period=pass`}>Choisir le Pass</a>
+        </div>
+      </div>
+
+      <p class="mk-meta free-line">Pas encore prêt ? Le <b>compte gratuit</b> donne accès au blog, à un cas gratuit par chapitre et à plusieurs fiches. <a href={`${BASE}/connexion/?mode=signup`}>Créer un compte</a></p>
+
+      <h2 class="mk-h3 cmp-title">Comparer les formules</h2>
+      <div class="tbl-scroll cmp-wrap">
+        <table class="cmp">
+          <thead><tr><th></th><th>Gratuit</th><th>Fiches</th><th>Cas</th><th class="hot">Pack</th><th>Pass DEMS</th></tr></thead>
+          <tbody>
+            {rows.map(([label, v]) => <tr><th scope="row">{label}</th>{v.map((x, i) => <td class={i === 3 ? 'hot' : ''} set:html={x ? yes : no} />)}</tr>)}
+            <tr><th scope="row">Prix</th><td>0 DA</td><td>800 DA / mois<br /><small>6 500 DA / an</small></td><td>1 200 DA / mois<br /><small>9 500 DA / an</small></td><td class="hot">1 500 DA / mois<br /><small>12 000 DA / an</small></td><td>7 000 DA<br /><small>6 mois</small></td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </section>
 
@@ -58,6 +108,15 @@ const faq = [
     </div>
   </section>
   <script is:inline>
-    if (new URLSearchParams(location.search).get('next')) document.getElementById('locked-note').hidden = false;
+    (function () {
+      if (new URLSearchParams(location.search).get('next')) document.getElementById('locked-note').hidden = false;
+      var root = document.getElementById('pricing');
+      function setPer(per) {
+        root.dataset.period = per;
+        root.querySelectorAll('[data-per]').forEach(function (b) { var on = b.dataset.per === per; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        root.querySelectorAll('a[data-plan]').forEach(function (a) { a.href = a.href.replace(/period=\w+/, 'period=' + per); });
+      }
+      root.querySelectorAll('[data-per]').forEach(function (b) { b.addEventListener('click', function () { setPer(b.dataset.per); }); });
+    })();
   </script>
 </Site>

@@ -12,7 +12,8 @@ const num = caseLabel(stem).replace('Cas ', '');
 const free = isFreeCase(part, chap, stem);
 const DIFF = ['', 'Court', 'Moyen', 'Long'];
 ---
-<a class="case-tile" href={url} data-case={url} data-num={num} data-free={free ? '1' : ''}>
+<a class="case-tile" href={url} data-case={url} data-num={num} data-free={free ? '1' : ''}
+  data-germ={meta?.germ || ''} data-type={meta?.type || ''} data-sess={meta?.session || ''} data-diff={meta?.diff || ''}>
   <span class="ct-num">{num}</span>
   <span class="ct-title" set:html={germText(meta?.teaser || caseLabel(stem))} />
   <span class="ct-side">

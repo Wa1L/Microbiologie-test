@@ -7,6 +7,7 @@ import {
   Virus, Germ, ShieldAlert, Shuffle, Tag, Receipt, Mail, Smartphone, Laptop, PartyPopper, Target,
   Trophy, Medal, Crown, Zap, Sprout, Award, TrendingDown, MoonStar, CircleX, CircleDashed, Bookmark,
   ClipboardList, Activity, TestTube, Droplets, Sparkles, LogIn, Info,
+  Eye, EyeOff, CalendarClock, Hourglass, RefreshCw, List, LayoutGrid, ChevronLeft, ChevronRight, GraduationCap, Clock, Lightbulb, CalendarDays, ChevronUp, Printer, ListOrdered, BookCheck, Repeat,
 } from 'lucide-static';
 
 const SET = {
@@ -21,6 +22,9 @@ const SET = {
   'trending-down': TrendingDown, sleep: MoonStar, 'x-circle': CircleX, partial: CircleDashed,
   bookmark: Bookmark, list: ClipboardList, activity: Activity, tube: TestTube, drops: Droplets,
   sparkles: Sparkles, login: LogIn, info: Info,
+  eye: Eye, 'eye-off': EyeOff, 'calendar-clock': CalendarClock, hourglass: Hourglass, refresh: RefreshCw, 'list-view': List, grid: LayoutGrid,
+  prev: ChevronLeft, next: ChevronRight, grad: GraduationCap, clock: Clock, bulb: Lightbulb, calendar: CalendarDays, 'chevron-up': ChevronUp,
+  printer: Printer, toc: ListOrdered, 'book-check': BookCheck, repeat: Repeat,
 };
 
 const cache = {};

@@ -81,13 +81,51 @@ import { germText } from '../lib/germs.js';
     document.dispatchEvent(new CustomEvent('ccm:progress'));
   }
 
+  /* ------------------------------------------------------------ révision espacée (1, 3, 7, 14 jours) */
+  var DAY = 864e5, STEPS = [1, 3, 7, 14];
+  function startOfDay(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  // place un cas dans « À revoir » avec une date de retour ; un « Trouvé » le fait avancer d'un palier
+  function scheduleReview(key, rating) {
+    var x = extra(); x.rv = x.rv || {};
+    var cur = x.rv[key];
+    if (rating === 'ok') {
+      if (!cur) { saveExtra(x); setFav(key, false); return; }
+      var n = cur.n + 1;
+      if (n >= STEPS.length) { delete x.rv[key]; saveExtra(x); setFav(key, false); return; }
+      x.rv[key] = { n: n, due: startOfDay(Date.now()) + STEPS[n] * DAY };
+    } else {
+      x.rv[key] = { n: 0, due: startOfDay(Date.now()) + STEPS[0] * DAY };
+    }
+    saveExtra(x);
+    setFav(key, true);
+  }
+  function dropReview(key) { var x = extra(); if (x.rv && x.rv[key]) { delete x.rv[key]; saveExtra(x); } }
+  // cas à revoir aujourd'hui : échéance passée, ou ajoutés à la main sans date
+  function dueReviews() {
+    var x = extra(), rv = x.rv || {}, fav = read(LS.fav), end = startOfDay(Date.now()) + DAY, out = [];
+    Object.keys(fav).forEach(function (k) {
+      var it = rv[k];
+      if (!it || it.due < end) out.push({ k: k, n: it ? it.n : 0, due: it ? it.due : fav[k] });
+    });
+    return out.sort(function (a, b) { return a.due - b.due; });
+  }
+  function nextReviewLabel(key) {
+    var it = (extra().rv || {})[key];
+    if (!it) return '';
+    var d = Math.round((it.due - startOfDay(Date.now())) / DAY);
+    return d <= 0 ? "à revoir aujourd'hui" : d === 1 ? 'à revoir demain' : 'à revoir dans ' + d + ' jours';
+  }
+  window.mcReview = { schedule: scheduleReview, due: dueReviews, label: nextReviewLabel };
+
   function flipDone(key) {
     toggleDone(key); document.dispatchEvent(new CustomEvent('ccm:progress'));
     toast(isDone(key) ? 'Cas marqué terminé' : 'Cas marqué non terminé', function () { toggleDone(key); document.dispatchEvent(new CustomEvent('ccm:progress')); });
   }
   function flipFav(key) {
-    toggleFav(key); document.dispatchEvent(new CustomEvent('ccm:progress'));
-    toast(isFav(key) ? 'Ajouté à « À revoir »' : 'Retiré de « À revoir »', function () { toggleFav(key); document.dispatchEvent(new CustomEvent('ccm:progress')); });
+    toggleFav(key);
+    if (isFav(key)) { var x = extra(); x.rv = x.rv || {}; x.rv[key] = { n: 0, due: startOfDay(Date.now()) + DAY }; saveExtra(x); } else dropReview(key);
+    document.dispatchEvent(new CustomEvent('ccm:progress'));
+    toast(isFav(key) ? 'Ajouté à « À revoir » — il reviendra demain' : 'Retiré de « À revoir »', function () { toggleFav(key); if (!isFav(key)) dropReview(key); document.dispatchEvent(new CustomEvent('ccm:progress')); });
   }
 
   /* ------------------------------------------------------------ 1. écran du cas */
@@ -143,7 +181,8 @@ import { germText } from '../lib/germs.js';
     function paint() {
       var r = extra().rating[key];
       row.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === r); });
-      note.textContent = r ? (r === 'ok' ? 'Bravo ! Cas terminé.' : 'Cas terminé et ajouté à « À revoir ».') : '';
+      var when = nextReviewLabel(key);
+      note.textContent = r ? (r === 'ok' ? 'Bravo ! Cas terminé.' + (when ? ' Prochaine révision : ' + when.replace('à revoir ', '') + '.' : '') : 'Cas terminé — ' + (when || 'ajouté à « À revoir »') + '.') : '';
     }
     RATINGS.forEach(function (r) {
       var b = document.createElement('button');
@@ -152,7 +191,7 @@ import { germText } from '../lib/germs.js';
       b.addEventListener('click', function () {
         var x = extra(); x.rating[key] = r.v; saveExtra(x);
         setDone(key);
-        setFav(key, r.v !== 'ok');
+        scheduleReview(key, r.v);
         paint();
         var nx = document.querySelector('.case-pager a.next');
         if (nx) nx.classList.add('pulse');
@@ -731,6 +770,84 @@ import { germText } from '../lib/germs.js';
   }
 
   /* ------------------------------------------------------------ init */
+  /* ------------------------------------------------------------ accueil connecté */
+  var caseMetaP = null;
+  function caseMetaData() { return caseMetaP || (caseMetaP = loadAsset('case-meta.json').catch(function () { return {}; })); }
+  function stemOf(k) { return k.replace(/\/$/, '').split('/').pop(); }
+  function caseLabelOf(k) { var m = stemOf(k).match(/^cas-(\d+)-(\d+)$/); return m ? 'Cas ' + m[1] + '.' + parseInt(m[2], 10) : stemOf(k); }
+  function plansInfo() { try { return JSON.parse(localStorage.getItem('mc_plans')) || null; } catch (e) { return null; } }
+  function examInfo(totalCases) {
+    var x = extra();
+    if (!x.exam) return null;
+    var days = Math.ceil((new Date(x.exam + 'T00:00:00').getTime() - startOfDay(Date.now())) / DAY);
+    if (isNaN(days)) return null;
+    var done = Object.keys(read(LS.progress)).filter(function (k) { return k.indexOf('/cases/') !== -1; }).length;
+    var left = Math.max(0, totalCases - done);
+    return { date: x.exam, days: days, left: left, goal: days > 0 ? Math.max(1, Math.ceil(left / days)) : 0 };
+  }
+  function examWidget(totalCases) {
+    var e = examInfo(totalCases);
+    if (!e) {
+      return '<div class="ah-exam"><span>Quand passez-vous le DEMS ?</span><input type="date" id="exam-date" aria-label="Date de l\'examen" />' +
+        '<button type="button" class="btn ghost" id="exam-save">Enregistrer</button></div>';
+    }
+    if (e.days < 0) return '<div class="ah-exam"><span>Examen passé (' + esc(e.date) + ').</span><button type="button" class="btn ghost" id="exam-reset">Changer la date</button></div>';
+    return '<div class="ah-exam"><b>J−' + e.days + '</b><span>avant le DEMS · ' + e.left + ' cas restants</span>' +
+      (e.goal && e.goal !== dailyGoal() ? '<button type="button" class="btn ghost" id="exam-goal" data-g="' + Math.min(50, e.goal) + '">Objectif conseillé : ' + Math.min(50, e.goal) + ' cas / jour</button>' : '') +
+      '<button type="button" class="btn ghost" id="exam-reset" aria-label="Changer la date de l\'examen">' + icon('calendar') + '</button></div>';
+  }
+  function bindExam(root, rerender) {
+    var save = root.querySelector('#exam-save'), reset = root.querySelector('#exam-reset'), g = root.querySelector('#exam-goal');
+    if (save) save.addEventListener('click', function () {
+      var v = root.querySelector('#exam-date').value; if (!v) return;
+      var x = extra(); x.exam = v; saveExtra(x); rerender();
+    });
+    if (reset) reset.addEventListener('click', function () { var x = extra(); delete x.exam; saveExtra(x); rerender(); });
+    if (g) g.addEventListener('click', function () { var x = extra(); x.goal = parseInt(g.dataset.g, 10); saveExtra(x); renderStreakWidgets(); rerender(); toast('Objectif du jour : ' + x.goal + ' cas'); });
+  }
+  var PLAN_NAMES = { fiches: 'Fiches de cours', cas: 'Cas cliniques', pack: 'Pack complet', pass_dems: 'Pass DEMS' };
+  function renderAppHome() {
+    var root = document.getElementById('app-home');
+    if (!root || !document.documentElement.classList.contains('authed')) return;
+    var total = parseInt(root.dataset.total || '0', 10) || 428;
+    var ex = extra(), st = streakStats(), goal = dailyGoal(), due = dueReviews();
+    var html = '<div class="ah-wrap">';
+    var pl = plansInfo();
+    if (pl && pl.ends && pl.p && pl.p.length) {
+      var left = Math.ceil((pl.ends - Date.now()) / DAY);
+      if (left <= 14) html += '<div class="ah-renew"><p>' + icon('hourglass') + ' Votre abonnement <b>' + esc(PLAN_NAMES[pl.plan] || '') + '</b> se termine dans <b>' + left + ' jour' + (left > 1 ? 's' : '') + '</b>.</p>' +
+        '<a class="btn is-main" href="' + BASE + '/abonnement/?plan=' + encodeURIComponent(pl.plan || 'pack') + '">Renouveler</a></div>';
+    }
+    html += '<h1>Bon retour</h1><p class="ah-sub">' + esc(streakMsg(st, goal)) + '</p><div class="ah-grid">';
+    // continuer
+    html += '<div class="ah-card"><h2>' + icon('play') + 'Continuer</h2>';
+    if (ex.last && ex.last.u) html += '<a class="ah-continue" href="' + esc(ex.last.u) + '"><div><b>' + esc(ex.last.l || caseLabelOf(ex.last.u)) + '</b><small>' + esc(ex.last.c || '') + '</small></div><span class="btn is-main">Reprendre</span></a>';
+    else html += '<a class="ah-continue" href="' + BASE + '/cases/"><div><b>Commencez votre premier cas</b><small>Chapitre 1 · Phénotypes de résistance</small></div><span class="btn is-main">Commencer</span></a>';
+    html += '</div>';
+    // objectif du jour
+    html += '<div class="ah-card"><h2>' + icon('target') + 'Objectif du jour</h2><div class="ah-goal">' + ring(st.today / goal * 100, st.today + '/' + goal) +
+      '<p>' + (st.current ? st.current + ' jour' + (st.current > 1 ? 's' : '') + ' de série · ' : '') + st.total + ' cas terminés sur ' + total + '</p></div></div>';
+    // à revoir aujourd'hui
+    html += '<div class="ah-card"><h2>' + icon('repeat') + 'À revoir aujourd\'hui<span class="n">' + due.length + '</span></h2><div class="ah-list" id="ah-due">';
+    if (due.length) due.slice(0, 6).forEach(function (d) {
+      html += '<a href="' + esc(d.k) + '" data-stem="' + esc(stemOf(d.k)) + '">' + icon('bookmark') + '<span>' + esc(caseLabelOf(d.k)) + '</span><small>' + (d.n ? 'palier ' + (d.n + 1) + ' / 4' : '1re révision') + '</small></a>';
+    });
+    else html += '<p class="ah-sub" style="margin:0">Rien à revoir aujourd\'hui. Les cas notés « Partiel » ou « Raté » reviennent après 1, 3, 7 puis 14 jours.</p>';
+    html += '</div>' + (due.length > 6 ? '<a class="mk-more" href="' + BASE + '/progres/#revoir">Voir les ' + due.length + ' cas →</a>' : '') + '</div>';
+    // examen
+    html += '<div class="ah-card"><h2>' + icon('calendar-clock') + 'Compte à rebours</h2>' + examWidget(total) + '</div>';
+    html += '</div></div>';
+    root.innerHTML = html;
+    bindExam(root, renderAppHome);
+    // germe à côté de chaque cas à revoir
+    caseMetaData().then(function (m) {
+      root.querySelectorAll('#ah-due a[data-stem]').forEach(function (a) {
+        var g = m[a.dataset.stem] && m[a.dataset.stem].g;
+        if (g) a.querySelector('span').innerHTML = esc(caseLabelOf(a.getAttribute('href'))) + ' · ' + germText(g);
+      });
+    });
+  }
+
   function init() {
     var page = document.body.getAttribute('data-page') || '';
     setupCase();
@@ -738,7 +855,9 @@ import { germText } from '../lib/germs.js';
     renderStreakWidgets();
     renderProgressPage();
     renderSearchPage();
+    renderAppHome();
     refreshProgress();
+    document.addEventListener('mc:plans', renderAppHome);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

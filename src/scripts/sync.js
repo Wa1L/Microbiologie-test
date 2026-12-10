@@ -76,8 +76,15 @@
           if (r.error) return;
           var plans = (r.data || []).map(function (x) { return x.plan; });
           var until = Date.now() + 6 * 3600e3;
-          (r.data || []).forEach(function (x) { until = Math.min(until, new Date(x.ends_at).getTime()); });
-          set('mc_plans', JSON.stringify({ p: plans, until: until }));
+          var ends = 0, endPlan = '';
+          (r.data || []).forEach(function (x) {
+            var t = new Date(x.ends_at).getTime();
+            until = Math.min(until, t);
+            if (t > ends) { ends = t; endPlan = x.plan; }
+          });
+          // ends / plan : fin de l'abonnement le plus long (rappel de renouvellement sur l'accueil)
+          set('mc_plans', JSON.stringify({ p: plans, until: until, ends: ends, plan: endPlan }));
+          document.dispatchEvent(new CustomEvent('mc:plans'));
           applyPlans(plans);
         });
       return sb.from('user_data').select('*').eq('user_id', uid).maybeSingle().then(function (res) {

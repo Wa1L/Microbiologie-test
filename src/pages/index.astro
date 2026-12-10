@@ -7,6 +7,8 @@ import { isFreeFiche } from '../lib/access.js';
 import { icon, partBadge, famBadge, ficheFamily } from '../lib/icons.js';
 import { germText } from '../lib/germs.js';
 import access from '../lib/access.json';
+import { caseMeta } from '../lib/caseMeta';
+import { AUTHOR_INFO } from '../lib/author';
 
 const fiches = await getCollection('fiches');
 const posts = (await getCollection('blog')).filter((p) => !p.data.draft).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
@@ -19,51 +21,95 @@ const freeCases = parts.flatMap((p) => p.chapters.map((c) => ({
 }))).slice(0, 6);
 const freeFiches = fiches.filter((f) => isFreeFiche(f.id)).slice(0, 6);
 const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
+const meta = await caseMeta();
+const metaVals = Object.values(meta);
+// sessions d'examen couvertes (preuve concrète plutôt que des chiffres nus)
+const demsYears = [...new Set(metaVals.map((m) => m.session).filter((x) => x.startsWith('DEMS ')))].sort().reverse();
+const examCases = metaVals.filter((m) => m.session && m.session !== 'Autres sources').length;
+// extrait d'un corrigé réel (cas gratuit)
+const allCases = await getCollection('cases');
+const sampleStem = parts[0].chapters[0].cases[0];
+const sampleEntry = allCases.find((e) => e.id.split('/').pop() === sampleStem);
+const sampleParts = (sampleEntry?.body || '').split(/^#{2,4} .*corrig.*$/im);
+const plain = (md: string) => md.replace(/!\[[^\]]*\]\([^)]*\)|<[^>]+>|^\|.*\|$/gm, ' ').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t);
+const sampleQ = cut(plain(sampleParts[0].replace(/^# .*$/m, '').replace(/^SOURCE.*$/m, '')), 170);
+const sampleA = cut(plain((sampleParts[1] || '').replace(/^\s*\*?(Corrigé type|Proposition de réponse)[^\n]*$/gim, '')), 260);
+const faq = [
+  ["C'est pour qui ?", "Les résidents en DEMS Microbiologie, et les internes ou étudiants qui veulent consolider la bactériologie, la virologie et la lecture d'antibiogramme."],
+  ['Les cas viennent-ils de vrais examens ?', `Oui pour la plupart : annales du DEMS (${demsYears.slice(-1)[0]?.slice(5)}–${demsYears[0]?.slice(5)}), examens de résidanat et concours, complétés par des cas de révision. La source est indiquée en tête de chaque cas.`],
+  ['Puis-je essayer avant de payer ?', `Oui : un cas gratuit dans chaque chapitre (${totalChapters} au total) et ${access.freeFiches.length} fiches de cours, sans carte ni engagement.`],
+  ['Comment payer ?', 'Par virement BaridiMob ou CCP, puis envoi du reçu depuis votre compte. Activation après vérification, en général dans la journée.'],
+  ['Sur combien d\'appareils ?', 'Votre compte fonctionne sur 2 appareils, avec une progression synchronisée entre eux.'],
+];
 ---
 <Site title={BRAND} active="home">
-  <section class="mk-hero hero2">
+  <section class="app-home" id="app-home" aria-label="Mon accueil" data-total={totalCases}></section>
+
+  <section class="mk-hero hero2 mk-only">
     <div class="mk-wrap h2-grid">
       <div>
         <span class="mk-eyebrow"><Fragment set:html={icon('microscope')} />{TAGLINE}</span>
-        <h1>Révisez la microbiologie clinique <em>par les cas</em>.</h1>
-        <p class="lead">{totalCases} cas cliniques corrigés et {fiches.length} fiches de cours pour préparer le DEMS de microbiologie, par {AUTHOR}.</p>
-        <div class="sb sb-hero" data-search-box>
-          <span class="sb-glass" aria-hidden="true" set:html={icon('search')} />
-          <input type="search" placeholder="Essayez : BLSE, Listeria, méningite, vancomycine…" aria-label="Rechercher" autocomplete="off" spellcheck="false" />
-          <kbd class="sb-kbd">/</kbd>
-          <div class="sb-list" role="listbox" aria-label="Suggestions"></div>
-        </div>
+        <h1>Préparez le DEMS de microbiologie <em>avec les vrais cas d'examen</em>, corrigés.</h1>
+        <p class="lead">{totalCases} cas tirés des annales du DEMS et des examens de résidanat, avec leur corrigé, et {fiches.length} fiches de cours pour réviser l'essentiel.</p>
         <div class="mk-btns">
           <a class="mk-btn is-main" href={freeCases[0].url}>Essayer un cas gratuit</a>
-          <a class="mk-btn ghost" href={`${BASE}/tarifs/`}>Voir les offres</a>
         </div>
+        <p class="hero-link"><a href={`${BASE}/tarifs/`}>Voir les offres</a> · à partir de 800 DA / mois</p>
         <div id="home-resume" class="home-resume" hidden></div>
       </div>
 
-      <div class="h2-mock" aria-hidden="true">
-        <div class="mock-card">
-          <div class="mock-top"><span class="mock-chip"><Fragment set:html={icon('shield-alert')} />Résistance aux antibiotiques</span><span class="mock-n">Cas 1.1</span></div>
-          <div class="mock-h">Sepsis sur cathéter en réanimation</div>
-          <div class="mock-line w90"></div><div class="mock-line w75"></div><div class="mock-line w82"></div>
-          <div class="mock-q"><Fragment set:html={icon('help')} />Quel phénotype de résistance suspectez-vous ?</div>
-          <div class="mock-btn"><Fragment set:html={icon('cases')} />Afficher le corrigé</div>
-          <div class="mock-eval"><span class="m-ok"><Fragment set:html={icon('check-circle')} />Trouvé</span><span class="m-mid"><Fragment set:html={icon('partial')} />Partiel</span><span class="m-ko"><Fragment set:html={icon('x-circle')} />Raté</span></div>
+      <div class="try-card" id="try-card">
+        <div class="mock-top"><span class="mock-chip"><Fragment set:html={icon('shield-alert')} />Lecture d'antibiogramme</span><span class="mock-n">À vous</span></div>
+        <p class="try-q"><i class="g">Escherichia coli</i> isolé d'un ECBU :</p>
+        <table class="try-abg">
+          <tr><td>Amoxicilline</td><td class="sir sir-r">R</td></tr>
+          <tr><td>Ticarcilline</td><td class="sir sir-r">R</td></tr>
+          <tr><td>Amoxicilline + ac. clavulanique</td><td class="sir sir-s">S</td></tr>
+          <tr><td>Céfalotine (C1G)</td><td class="sir sir-s">S</td></tr>
+          <tr><td>Céfotaxime (C3G)</td><td class="sir sir-s">S</td></tr>
+        </table>
+        <p class="try-ask"><Fragment set:html={icon('help')} />Quel phénotype de résistance aux bêta-lactamines ?</p>
+        <div class="try-opts">
+          <button type="button" data-v="0">Phénotype sauvage</button>
+          <button type="button" data-v="1">Pénicillinase de bas niveau</button>
+          <button type="button" data-v="0">Céphalosporinase hyperproduite</button>
+          <button type="button" data-v="0">BLSE</button>
         </div>
-        <div class="mock-float mf-streak"><span set:html={icon('flame')} /><div><b>12 jours</b><small>de série</small></div></div>
-        <div class="mock-float mf-goal"><div class="ring" style="--p:66"><span>2/3</span></div><div><b>Objectif</b><small>du jour</small></div></div>
-      </div>
-    </div>
-    <div class="mk-wrap">
-      <div class="mk-stats">
-        <div><b>{totalCases}</b><span>cas cliniques corrigés</span></div>
-        <div><b>{fiches.length}</b><span>fiches de cours</span></div>
-        <div><b>{totalChapters}</b><span>chapitres</span></div>
-        <div><b>{access.freeCasesPerChapter * totalChapters + access.freeFiches.length}</b><span>contenus gratuits</span></div>
+        <div class="try-fb" id="try-fb" hidden>
+          <p><b class="try-res"></b> Résistance à l'amoxicilline et à la ticarcilline, <b>restaurée par l'acide clavulanique</b>, avec C1G et C3G actives : c'est une <b>pénicillinase de bas niveau</b> (type TEM-1).</p>
+          <a class="try-more" href={freeCases[0].url}>Essayer un cas complet d'examen <Fragment set:html={icon('arrow')} /></a>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="mk-section">
+  <section class="mk-section proof-sec mk-only">
+    <div class="mk-wrap proof">
+      <div class="proof-card">
+        <span class="card-ic" set:html={icon('grad')} />
+        <h3>Les annales, classées</h3>
+        <p>{examCases} cas issus d'examens réels, dont les sessions du DEMS :</p>
+        <div class="proof-years">{demsYears.map((y) => <span class="chip">{y}</span>)}</div>
+      </div>
+      <a class="proof-card sample" href={freeCases[0].url}>
+        <span class="card-ic" set:html={icon('book-check')} />
+        <h3>Un exemple de corrigé</h3>
+        <p class="sample-q">{sampleQ}</p>
+        <p class="sample-a"><b>Corrigé :</b> {sampleA}</p>
+        <span class="mk-more">Lire le cas en entier →</span>
+      </a>
+      <div class="proof-card">
+        <span class="card-ic" set:html={icon('user')} />
+        <h3>Par {AUTHOR_INFO.name}</h3>
+        <p>{AUTHOR_INFO.role}</p>
+        {AUTHOR_INFO.credentials.length > 0 && <ul class="cred">{AUTHOR_INFO.credentials.map((c) => <li>{c}</li>)}</ul>}
+        <a class="mk-more" href="#qui-suis-je">Qui suis-je →</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section mk-only">
     <div class="mk-wrap">
       <h2 class="mk-h2">Une méthode simple et efficace</h2>
       <p class="mk-sub">On apprend en résolvant des cas, pas en relisant passivement.</p>
@@ -76,7 +122,7 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
     </div>
   </section>
 
-  <section class="mk-section alt">
+  <section class="mk-section alt free-sec">
     <div class="mk-wrap">
       <div class="sec-head">
         <div><h2 class="mk-h2">Commencez gratuitement</h2><p class="mk-sub">Un cas offert dans chaque chapitre, sans carte ni engagement.</p></div>
@@ -108,11 +154,11 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
     </div>
   </section>
 
-  <section class="mk-section">
+  <section class="mk-section mk-only">
     <div class="mk-wrap">
       <h2 class="mk-h2">Tout le programme</h2>
       <p class="mk-sub">Classé par partie et par chapitre, pour savoir exactement où vous en êtes.</p>
-      <div class="mk-grid">
+      <div class="mk-grid parts-grid">
         {parts.map((p) => (
           <a class="mk-card part-tile" href={`${BASE}/cases/#${p.slug}`}>
             <Fragment set:html={partBadge(p.slug, 'lg')} /><h3>{p.title}</h3>
@@ -142,7 +188,28 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
     </div>
   </section>
 
-  <section class="mk-section">
+  <section class="mk-section mk-only" id="qui-suis-je">
+    <div class="mk-wrap about">
+      <div class="about-avatar" aria-hidden="true">WN</div>
+      <div>
+        <h2 class="mk-h2">Qui suis-je</h2>
+        <p class="about-name"><b>{AUTHOR_INFO.name}</b> · {AUTHOR_INFO.role}</p>
+        <p>{AUTHOR_INFO.intro}</p>
+        {AUTHOR_INFO.credentials.length > 0 && <ul class="cred">{AUTHOR_INFO.credentials.map((c) => <li>{c}</li>)}</ul>}
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section alt mk-only">
+    <div class="mk-wrap mk-faq" style="max-width:760px">
+      <h2 class="mk-h2">Questions fréquentes</h2>
+      <div style="margin-top:20px">
+        {faq.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="mk-section cta-sec">
     <div class="mk-wrap cta-band">
       <div>
         <h2 class="mk-h2">Prêt pour le DEMS ?</h2>
@@ -150,11 +217,30 @@ const totalChapters = parts.reduce((n, p) => n + p.chapters.length, 0);
       </div>
       <div class="mk-btns">
         <a class="mk-btn ghost" href={`${BASE}/tarifs/`}>Voir les offres</a>
-        <a class="mk-btn ghost" href={`${BASE}/connexion/?mode=signup`}>Créer un compte</a>
+        <a class="mk-btn ghost guest-only" href={`${BASE}/connexion/?mode=signup`}>Créer un compte</a>
       </div>
     </div>
   </section>
 
+  <script is:inline>
+    (function () {
+      var card = document.getElementById('try-card');
+      if (!card) return;
+      var fb = document.getElementById('try-fb');
+      card.querySelectorAll('.try-opts button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var ok = b.dataset.v === '1';
+          card.querySelectorAll('.try-opts button').forEach(function (x) {
+            x.disabled = true;
+            if (x.dataset.v === '1') x.classList.add('right');
+          });
+          if (!ok) b.classList.add('wrong');
+          fb.querySelector('.try-res').textContent = ok ? 'Exact.' : 'Pas tout à fait.';
+          fb.hidden = false;
+        });
+      });
+    })();
+  </script>
   <script is:inline>
     // « Reprendre » pour les visiteurs qui ont déjà commencé
     (function () {

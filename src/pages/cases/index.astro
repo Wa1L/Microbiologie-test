@@ -5,8 +5,27 @@ import { isFreeCase } from '../../lib/access.js';
 import { icon, partBadge } from '../../lib/icons.js';
 import { germText } from '../../lib/germs.js';
 import CaseCard from '../../components/CaseCard.astro';
-import { caseMeta } from '../../lib/caseMeta';
+import { caseMeta, germGroup, GERM_GROUPS, NO_GERM_GROUP, SUBCHAPTER_MIN } from '../../lib/caseMeta';
 const meta = await caseMeta();
+const GROUP_ORDER = [...GERM_GROUPS.map(([g]) => g), NO_GERM_GROUP];
+// grand chapitre → sous-chapitres par groupe de germes
+const subGroups = (cases: string[]) => {
+  const by: Record<string, string[]> = {};
+  cases.forEach((f) => { const g = germGroup(meta[f]?.germ || ''); (by[g] ||= []).push(f); });
+  return GROUP_ORDER.filter((g) => by[g]).map((g) => ({ g, cases: by[g] }));
+};
+const vals = Object.values(meta);
+const countBy = (f: (m: typeof vals[0]) => string) => { const c: Record<string, number> = {}; vals.forEach((m) => { const k = f(m); if (k) c[k] = (c[k] || 0) + 1; }); return c; };
+const germCounts = countBy((m) => m.germ);
+const germOpts = GROUP_ORDER.filter((g) => g !== NO_GERM_GROUP).map((g) => ({ g, items: Object.keys(germCounts).filter((x) => germGroup(x) === g).sort((a, b) => germCounts[b] - germCounts[a]) })).filter((x) => x.items.length);
+// virus et autres germes non bactériens : groupe à part
+const isVirus = (x: string) => /virus|VIH|VHB|VHC|HSV|CMV|EBV|VZV|HPV|HTLV|rougeole|grippe|hépatite|herp|rubéole|oreillons|SARS|rota|noro/i.test(x);
+for (const o of germOpts) if (o.g === 'Autres bactéries') o.items = o.items.filter((x) => !isVirus(x));
+const virusItems = Object.keys(germCounts).filter(isVirus).sort((a, b) => germCounts[b] - germCounts[a]);
+if (virusItems.length) germOpts.push({ g: 'Virus', items: virusItems });
+const typeCounts = countBy((m) => m.type);
+const sessCounts = countBy((m) => m.session);
+const sessOrder = Object.keys(sessCounts).sort((a, b) => (b.startsWith('DEMS') ? 1 : 0) - (a.startsWith('DEMS') ? 1 : 0) || b.localeCompare(a));
 const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.cases.filter((f) => isFreeCase(p.slug, c.slug, f)).length, 0), 0);
 ---
 <Base title="Cas cliniques" active="cases" page="cases" width="wide">
@@ -24,6 +43,31 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
       <input id="cx-q" type="search" placeholder="Chapitre ou n° de cas (ex. 14.2, urinaires, méningites…)" autocomplete="off" aria-label="Filtrer les cas" />
       <span class="lib-count" id="cx-count">{totalCases}</span>
     </div>
+    <div class="view-switch" role="group" aria-label="Affichage">
+      <button type="button" data-view="grid" class="on" aria-pressed="true" title="Cartes"><Fragment set:html={icon('grid')} /><span class="sr-only">Cartes</span></button>
+      <button type="button" data-view="list" aria-pressed="false" title="Liste compacte"><Fragment set:html={icon('list-view')} /><span class="sr-only">Liste</span></button>
+    </div>
+  </div>
+  <div class="lib-tools lib-filters">
+    <select class="app-select" id="f-germ" aria-label="Germe">
+      <option value="">Tous les germes</option>
+      {germOpts.map((o) => <optgroup label={o.g}>{o.items.map((x) => <option value={x}>{x} ({germCounts[x]})</option>)}</optgroup>)}
+    </select>
+    <select class="app-select" id="f-type" aria-label="Type d'exercice">
+      <option value="">Tous les types</option>
+      {Object.keys(typeCounts).sort().map((x) => <option value={x}>{x} ({typeCounts[x]})</option>)}
+    </select>
+    <select class="app-select" id="f-sess" aria-label="Session d'examen">
+      <option value="">Toutes les sessions</option>
+      {sessOrder.map((x) => <option value={x}>{x} ({sessCounts[x]})</option>)}
+    </select>
+    <select class="app-select" id="f-diff" aria-label="Difficulté estimée">
+      <option value="">Toutes difficultés</option>
+      <option value="1">Court</option><option value="2">Moyen</option><option value="3">Long</option>
+    </select>
+    <button type="button" class="btn btn-sm ghost" id="f-clear" hidden>Effacer les filtres</button>
+  </div>
+  <div class="lib-tools">
     <div class="seg" role="group" aria-label="Statut">
       <button type="button" class="on" data-st="" aria-pressed="true">Tous <span class="n" data-n="">{totalCases}</span></button>
       <button type="button" data-st="todo" aria-pressed="false"><Fragment set:html={icon('circle')} />À faire <span class="n" data-n="todo">{totalCases}</span></button>
@@ -51,9 +95,20 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
             <span class="cx-bar"><i></i></span>
             <span class="cx-arrow" set:html={icon('chevron')} />
           </summary>
-          <div class="case-grid">
-            {c.cases.map((f) => <CaseCard part={p.slug} chap={c.slug} stem={f} meta={meta[f]} />)}
-          </div>
+          {c.cases.length > SUBCHAPTER_MIN ? (
+            subGroups(c.cases).map((sg) => (
+              <div class="cx-sub">
+                <h4 class="cx-sub-h" set:html={germText(sg.g) + ` <span>${sg.cases.length}</span>`} />
+                <div class="case-grid">
+                  {sg.cases.map((f) => <CaseCard part={p.slug} chap={c.slug} stem={f} meta={meta[f]} />)}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div class="case-grid">
+              {c.cases.map((f) => <CaseCard part={p.slug} chap={c.slug} stem={f} meta={meta[f]} />)}
+            </div>
+          )}
           <a class="cx-open" href={`${BASE}/cases/${p.slug}/${c.slug}/`}>Voir la page du chapitre →</a>
         </details>
       ))}
@@ -100,12 +155,14 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
       var nb = document.getElementById('cx-next');
       if (next && Object.keys(prog).length) { nb.href = next.href; nb.querySelector('span').textContent = 'Continuer : Cas ' + next.dataset.num; nb.hidden = false; }
 
-      var state = { part: '', st: '' };
+      var state = { part: '', st: '', germ: '', type: '', sess: '', diff: '' };
+      var FSEL = { germ: 'f-germ', type: 'f-type', sess: 'f-sess', diff: 'f-diff' };
       var q = document.getElementById('cx-q');
       function apply() {
         var raw = q.value.trim(), nq = norm(raw), n = 0;
         var numQ = /^\d+([.,]\d*)?$/.test(raw) ? raw.replace(',', '.') : '';
-        var filtering = !!(nq || state.st);
+        var filtering = !!(nq || state.st || state.germ || state.type || state.sess || state.diff);
+        document.getElementById('f-clear').hidden = !(state.germ || state.type || state.sess || state.diff);
         document.querySelectorAll('.cx-part').forEach(function (sec) {
           var partOk = !state.part || sec.dataset.part === state.part, secVis = 0;
           sec.querySelectorAll('.cx-chap').forEach(function (ch) {
@@ -117,8 +174,13 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
               if (ok && state.st === 'done') ok = t._done;
               if (ok && state.st === 'fav') ok = t._fav;
               if (ok && state.st === 'free') ok = t.dataset.free === '1';
+              if (ok && state.germ) ok = t.dataset.germ === state.germ;
+              if (ok && state.type) ok = t.dataset.type === state.type;
+              if (ok && state.sess) ok = t.dataset.sess === state.sess;
+              if (ok && state.diff) ok = t.dataset.diff === state.diff;
               t.hidden = !ok; if (ok) vis++;
             });
+            ch.querySelectorAll('.cx-sub').forEach(function (sb) { sb.hidden = !sb.querySelector('.case-tile:not([hidden])'); });
             ch.hidden = !vis; secVis += vis; n += vis;
             if (filtering && vis) ch.open = true;
           });
@@ -137,7 +199,21 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
         state.st = v;
         document.querySelectorAll('.seg button[data-st]').forEach(function (x) { var on = x.dataset.st === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       }
-      document.getElementById('cx-reset').addEventListener('click', function () { q.value = ''; setSt(''); selectPart(''); });
+      function clearFilters() { Object.keys(FSEL).forEach(function (k) { state[k] = ''; document.getElementById(FSEL[k]).value = ''; }); }
+      Object.keys(FSEL).forEach(function (k) {
+        document.getElementById(FSEL[k]).addEventListener('change', function (e) { state[k] = e.target.value; apply(); });
+      });
+      document.getElementById('f-clear').addEventListener('click', function () { clearFilters(); document.querySelectorAll('.cx-chap').forEach(function (c) { c.open = false; }); apply(); });
+      document.getElementById('cx-reset').addEventListener('click', function () { q.value = ''; setSt(''); clearFilters(); selectPart(''); });
+
+      // vue cartes / liste compacte (mémorisée)
+      function setView(v) {
+        document.body.classList.toggle('lib-list', v === 'list');
+        document.querySelectorAll('.view-switch button').forEach(function (b) { var on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        try { localStorage.setItem('mc_cases_view', v); } catch (e) {}
+      }
+      document.querySelectorAll('.view-switch button').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view); }); });
+      try { if (localStorage.getItem('mc_cases_view') === 'list') setView('list'); } catch (e) {}
       document.querySelectorAll('.seg button[data-st]').forEach(function (b) {
         b.addEventListener('click', function () {
           setSt(b.dataset.st);
@@ -156,8 +232,24 @@ const freeTotal = parts.reduce((n, p) => n + p.chapters.reduce((m, c) => m + c.c
       var h = location.hash.slice(1);
       if (h && document.querySelector('.ptab[data-part="' + h + '"]')) selectPart(h); else apply();
       addEventListener('hashchange', function () { var x = location.hash.slice(1); if (document.querySelector('.ptab[data-part="' + x + '"]')) selectPart(x); });
-      // ouvrir le chapitre en cours
-      if (next) { var ch = next.closest('.cx-chap'); if (ch && !h) ch.open = true; }
+      // retrouver les chapitres ouverts et la position de lecture ; sinon ouvrir le chapitre en cours
+      var MEM = 'mc_cases_state', mem = null;
+      try { mem = JSON.parse(localStorage.getItem(MEM) || 'null'); } catch (e) {}
+      if (mem && !h && Date.now() - (mem.ts || 0) < 7 * 864e5) {
+        (mem.open || []).forEach(function (id) { var c = document.querySelector('.cx-chap[data-chap="' + id + '"]'); if (c) c.open = true; });
+        if (mem.y) requestAnimationFrame(function () { scrollTo(0, mem.y); });
+      } else if (next) { var ch = next.closest('.cx-chap'); if (ch && !h) ch.open = true; }
+      var saveT = null;
+      function saveMem() {
+        clearTimeout(saveT);
+        saveT = setTimeout(function () {
+          var open = Array.prototype.map.call(document.querySelectorAll('.cx-chap[open]'), function (c) { return c.dataset.chap; });
+          try { localStorage.setItem(MEM, JSON.stringify({ open: open, y: Math.round(scrollY), ts: Date.now() })); } catch (e) {}
+        }, 200);
+      }
+      addEventListener('scroll', saveMem, { passive: true });
+      document.querySelectorAll('.cx-chap').forEach(function (c) { c.addEventListener('toggle', saveMem); });
+      addEventListener('pagehide', saveMem);
     })();
   </script>
 </Base>
