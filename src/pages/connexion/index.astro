@@ -1,0 +1,102 @@
+---
+import Site from '../../layouts/Site.astro';
+---
+<Site title="Connexion" description="Connectez-vous ou créez votre compte MicroClinic.">
+  <section class="mk-section">
+    <div class="mk-wrap" style="max-width:460px">
+      <h1 class="mk-h2" id="auth-title">Connexion</h1>
+      <p class="mk-sub" id="auth-sub">Retrouvez votre progression sur tous vos appareils.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="on" data-mode="login">Se connecter</button>
+        <button type="button" data-mode="signup">Créer un compte</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <label id="f-name" hidden>Nom complet<input type="text" name="name" autocomplete="name" /></label>
+        <label>E-mail<input type="email" name="email" required autocomplete="email" /></label>
+        <label id="f-pass">Mot de passe<input type="password" name="password" minlength="8" autocomplete="current-password" /></label>
+        <button class="mk-btn" type="submit" id="auth-submit">Se connecter</button>
+        <button type="button" class="auth-link" id="auth-forgot">Mot de passe oublié ?</button>
+        <p id="auth-msg" class="auth-msg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <style>
+    .auth-tabs { display: flex; gap: 6px; background: var(--bg-soft); padding: 5px; border-radius: 12px; margin-bottom: 20px; }
+    .auth-tabs button { flex: 1; border: 0; background: transparent; padding: 10px; border-radius: 9px; font: inherit; font-weight: 700; color: var(--text-2); cursor: pointer; }
+    .auth-tabs button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow-sm); }
+    .auth-form { display: grid; gap: 14px; }
+    .auth-form label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+    .auth-form input { padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+    .auth-form input:focus { outline: none; border-color: var(--violet); box-shadow: 0 0 0 4px rgba(11,107,203,.14); }
+    .auth-form .mk-btn { border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+    .auth-link { border: 0; background: none; color: var(--violet); font: inherit; font-weight: 600; cursor: pointer; justify-self: start; padding: 0; }
+    .auth-msg { min-height: 22px; margin: 0; font-size: 14px; }
+    .auth-msg.err { color: var(--red); }
+    .auth-msg.ok { color: var(--green); }
+  </style>
+
+  <script>
+    import { sb, BASE } from '../../scripts/supabase-client.js';
+
+    const form = document.getElementById('auth-form') as HTMLFormElement;
+    const msg = document.getElementById('auth-msg')!;
+    const submit = document.getElementById('auth-submit') as HTMLButtonElement;
+    const tabs = document.querySelectorAll<HTMLButtonElement>('.auth-tabs button');
+    let mode: 'login' | 'signup' = 'login';
+
+    const say = (t: string, kind: 'err' | 'ok' | '' = '') => { msg.textContent = t; msg.className = 'auth-msg ' + kind; };
+    const friendly = (m: string) => {
+      if (/invalid login/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+      if (/email not confirmed/i.test(m)) return "Confirmez d'abord votre e-mail (lien reçu par message).";
+      if (/rate limit|too many/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
+      return 'Une erreur est survenue. Réessayez.';
+    };
+
+    function setMode(m: 'login' | 'signup') {
+      mode = m;
+      tabs.forEach((t) => t.classList.toggle('on', t.dataset.mode === m));
+      (document.getElementById('f-name') as HTMLElement).hidden = m === 'login';
+      submit.textContent = m === 'login' ? 'Se connecter' : 'Créer mon compte';
+      (form.elements.namedItem('password') as HTMLInputElement).autocomplete = m === 'login' ? 'current-password' : 'new-password';
+      say('');
+    }
+    tabs.forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode as 'login' | 'signup')));
+
+    sb.auth.getSession().then((r) => { if (r.data.session) location.replace(BASE + 'compte/'); });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim();
+      const password = (form.elements.namedItem('password') as HTMLInputElement).value;
+      const name = (form.elements.namedItem('name') as HTMLInputElement).value.trim();
+      if (!email) return say('Saisissez votre e-mail.', 'err');
+      if (password.length < 8) return say('Le mot de passe doit contenir au moins 8 caractères.', 'err');
+      submit.disabled = true; say('…');
+      if (mode === 'login') {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        submit.disabled = false;
+        if (error) return say(friendly(error.message), 'err');
+        location.href = BASE + 'compte/';
+      } else {
+        const { error } = await sb.auth.signUp({
+          email, password,
+          options: { data: { full_name: name }, emailRedirectTo: location.origin + BASE + 'compte/' },
+        });
+        submit.disabled = false;
+        if (error) return say(friendly(error.message), 'err');
+        say('Compte créé. Consultez votre boîte mail et cliquez sur le lien de confirmation.', 'ok');
+      }
+    });
+
+    document.getElementById('auth-forgot')!.addEventListener('click', async () => {
+      const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim();
+      if (!email) return say("Saisissez d'abord votre e-mail ci-dessus.", 'err');
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + BASE + 'mot-de-passe/' });
+      if (error) return say(friendly(error.message), 'err');
+      say('Si un compte existe pour cet e-mail, un lien de réinitialisation vient d\'être envoyé.', 'ok');
+    });
+  </script>
+</Site>

@@ -1,0 +1,65 @@
+/* Lien de connexion dans l'en-tête + synchronisation de la progression.
+ * Léger : la bibliothèque Supabase n'est chargée que si une session existe. */
+(function () {
+  var SESSION_KEY = 'sb-zgzsfavsphyslorcfbhh-auth-token';
+  var KEYS = { progress: 'ccm_progress_v1', fav: 'ccm_fav_v1', notes: 'ccm_notes_v1', history: 'ccm_history_v1' };
+  var BASE = (function () { var m = location.pathname.match(/^(.*\/Cas-Clinique-Microbio\/)/); return m ? m[1] : '/'; })();
+
+  var origSet = Storage.prototype.setItem;
+  var hasSession = false;
+  try { hasSession = !!localStorage.getItem(SESSION_KEY); } catch (e) {}
+
+  document.querySelectorAll('[data-auth-link]').forEach(function (a) {
+    a.textContent = hasSession ? 'Mon compte' : 'Connexion';
+    a.setAttribute('href', BASE + (hasSession ? 'compte/' : 'connexion/'));
+  });
+  if (!hasSession) return;
+
+  var TS = 'ccm_sync_ts', DIRTY = 'ccm_sync_dirty', USER = 'ccm_sync_user';
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { origSet.call(localStorage, k, v); } catch (e) {} }
+  function readJson(k) { try { return JSON.parse(get(k)) || {}; } catch (e) { return {}; } }
+  function local() { var o = {}; Object.keys(KEYS).forEach(function (n) { o[n] = readJson(KEYS[n]); }); return o; }
+  function union(a, b) { return Object.assign({}, b, a); }
+
+  import('./supabase-client.js').then(function (m) {
+    var sb = m.sb, timer = null, uid = null;
+
+    function push() {
+      var d = local(), now = new Date().toISOString();
+      return sb.from('user_data').upsert({ user_id: uid, progress: d.progress, fav: d.fav, notes: d.notes, history: d.history, updated_at: now })
+        .then(function (r) { if (!r.error) { set(TS, now); set(DIRTY, '0'); } });
+    }
+    function schedule() { clearTimeout(timer); timer = setTimeout(push, 1500); }
+
+    // détecte les écritures de l'application sur les 4 clés
+    Storage.prototype.setItem = function (k, v) {
+      origSet.apply(this, arguments);
+      if (this === window.localStorage && Object.keys(KEYS).some(function (n) { return KEYS[n] === k; })) { set(DIRTY, '1'); if (uid) schedule(); }
+    };
+
+    sb.auth.getSession().then(function (r) {
+      var s = r.data && r.data.session;
+      if (!s) { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} return; }
+      uid = s.user.id;
+      return sb.from('user_data').select('*').eq('user_id', uid).maybeSingle().then(function (res) {
+        if (res.error) return;
+        var remote = res.data, firstOnDevice = get(USER) !== uid;
+        set(USER, uid);
+        if (!remote) { return push(); }
+        if (firstOnDevice) {
+          // première connexion sur cet appareil : fusion sans rien perdre
+          var l = local();
+          Object.keys(KEYS).forEach(function (n) { set(KEYS[n], JSON.stringify(union(l[n], remote[n] || {}))); });
+          return push().then(function () { location.reload(); });
+        }
+        if (get(DIRTY) === '1') return push();
+        if (!get(TS) || new Date(remote.updated_at) > new Date(get(TS))) {
+          Object.keys(KEYS).forEach(function (n) { set(KEYS[n], JSON.stringify(remote[n] || {})); });
+          set(TS, remote.updated_at);
+          location.reload();
+        }
+      });
+    });
+  });
+})();

@@ -42,6 +42,7 @@ const nav = [
         </nav>
         <div class="mk-actions">
           <button class="mk-icon" id="mk-theme" aria-label="Changer de thème">🌙</button>
+          <a class="mk-login" data-auth-link href={`${BASE}/connexion/`}>Connexion</a>
           <a class="mk-cta" href={`${BASE}/tarifs/`}>S'abonner</a>
           <button class="mk-icon mk-burger" id="mk-burger" aria-label="Menu" aria-expanded="false">☰</button>
         </div>
@@ -91,6 +92,9 @@ const nav = [
           paint();
         });
       })();
+    </script>
+      <script>
+      import '../scripts/sync.js';
     </script>
   </body>
 </html>

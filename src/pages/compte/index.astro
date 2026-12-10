@@ -1,0 +1,51 @@
+---
+import Site from '../../layouts/Site.astro';
+---
+<Site title="Mon compte">
+  <section class="mk-section">
+    <div class="mk-wrap" style="max-width:720px">
+      <h1 class="mk-h2">Mon compte</h1>
+      <p class="mk-sub" id="acc-hello">Chargement…</p>
+      <div class="mk-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div class="mk-card"><span class="ic">💳</span><h3>Abonnement</h3><p id="acc-plan">…</p></div>
+        <div class="mk-card"><span class="ic">✅</span><h3>Progression</h3><p id="acc-prog">…</p></div>
+        <div class="mk-card"><span class="ic">🔄</span><h3>Synchronisation</h3><p>Votre progression suit votre compte sur tous vos appareils.</p></div>
+      </div>
+      <div class="mk-btns" style="margin-top:28px">
+        <a class="mk-btn" id="acc-continue" href="#">Continuer à étudier</a>
+        <button class="mk-btn ghost" id="acc-logout" type="button" style="cursor:pointer;font:inherit;font-weight:700">Se déconnecter</button>
+      </div>
+    </div>
+  </section>
+  <script>
+    import { sb, BASE } from '../../scripts/supabase-client.js';
+    const $ = (id: string) => document.getElementById(id)!;
+    const PLANS: Record<string, string> = { fiches: 'Fiches de cours', cas: 'Cas cliniques', pack: 'Pack complet', pass_dems: 'Pass DEMS Microbiologie' };
+    ($('acc-continue') as HTMLAnchorElement).href = BASE + 'cases/';
+
+    (async () => {
+      const { data } = await sb.auth.getSession();
+      const s = data.session;
+      if (!s) return location.replace(BASE + 'connexion/');
+      $('acc-hello').textContent = 'Connecté : ' + s.user.email;
+
+      let done = 0;
+      try { done = Object.keys(JSON.parse(localStorage.getItem('ccm_progress_v1') || '{}')).length; } catch {}
+      $('acc-prog').textContent = done + ' cas terminé' + (done > 1 ? 's' : '');
+
+      const { data: subs, error } = await sb.from('subscriptions').select('plan, ends_at').eq('status', 'active').gt('ends_at', new Date().toISOString()).order('ends_at', { ascending: false }).limit(1);
+      if (error || !subs || !subs.length) {
+        $('acc-plan').textContent = 'Formule gratuite';
+      } else {
+        const d = new Date(subs[0].ends_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+        $('acc-plan').textContent = (PLANS[subs[0].plan] || subs[0].plan) + ' — jusqu\'au ' + d;
+      }
+    })();
+
+    $('acc-logout').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      ['ccm_sync_ts', 'ccm_sync_dirty', 'ccm_sync_user'].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      location.href = BASE + 'connexion/';
+    });
+  </script>
+</Site>
