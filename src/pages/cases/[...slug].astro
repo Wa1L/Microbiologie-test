@@ -3,9 +3,10 @@ import Base from '../../layouts/Base.astro';
 import { getCollection, render } from 'astro:content';
 import { parts, BASE, caseUrl, caseLabel, caseOrder } from '../../lib/structure';
 import { isFreeCase } from '../../lib/access.js';
-import { partBadge } from '../../lib/icons.js';
+import { partBadge, icon, famBadge, ficheFamily } from '../../lib/icons.js';
+import { germText, germHtml } from '../../lib/germs.js';
 import CaseCard from '../../components/CaseCard.astro';
-import { caseMeta } from '../../lib/caseMeta';
+import { caseMeta, caseTitle } from '../../lib/caseMeta';
 
 export async function getStaticPaths() {
   const posts = await getCollection('cases');
@@ -38,9 +39,42 @@ const idx = post ? caseOrder.indexOf(key) : -1;
 const prev = idx > 0 ? caseOrder[idx - 1] : null;
 const next = idx >= 0 && idx < caseOrder.length - 1 ? caseOrder[idx + 1] : null;
 const tileLabel = (rel) => caseLabel(rel.replace(/^.*\//, '').replace(/\.md$/, ''));
-const meta = isChapter ? await caseMeta() : {};
+const meta = await caseMeta();
+const cm = post ? meta[segs[2]] : undefined;
+const heading = post ? caseTitle(cm, caseChapter?.title || 'Cas') : '';
+const body = post?.body || '';
+const kind = /^#{2,4} .*CORRIG[ÉE] SUGG/im.test(body) ? 'proposé' : /^#{2,4} .*corrig/im.test(body) ? 'officiel' : '';
+
+// fiches liées : genre du germe + familles d'antibiotiques citées dans le cas
+let related: { id: string; title: string; fam: string }[] = [];
+if (post) {
+  const fiches = await getCollection('fiches');
+  const strip = (x: string) => x.replace(/<[^>]+>/g, '');
+  const genus = (cm?.germ || '').split(/\s+/)[0].replace(/[^\p{L}]/gu, '');
+  const KW: [RegExp, RegExp][] = [
+    [/vancomycin|teicoplanin|glycopeptid|b[êe]ta-?lactam|p[ée]nicilline|c[ée]phalospor|carbap[ée]n[eè]m|oxacilline/i, /synth[èe]se de la paroi/i],
+    [/BLSE|carbap[ée]n[ée]mase|\bBMR\b|BHRe|\bERV\b|\bSARM\b|\bEPC\b/i, /BMR et BHRe/i],
+    [/SARM/i, /SARM communautaire/i],
+    [/colistine|polymyxine/i, /membrane externe/i],
+    [/\bECBU\b/i, /ECBU/i],
+    [/temps-d[ée]pendant|concentration-d[ée]pendant|PK\/PD|pharmacocin/i, /concentration-d[ée]pendants/i],
+    [/m[ée]ningit/i, /Infections du SNC : antibioth/i],
+  ];
+  const score = (f: typeof fiches[0]) => {
+    const t = strip(f.data.title);
+    let n = 0;
+    if (genus.length > 3 && new RegExp('\\b' + genus + '\\b', 'i').test(t)) n += 5;
+    if (cm?.germ && /VHB|hépatite B/i.test(cm.germ) && /VHB/.test(t)) n += 5;
+    if (cm?.germ && /VIH/i.test(cm.germ) && /VIH|Retroviridae/.test(t)) n += 4;
+    if (cm?.germ && /HSV|CMV|EBV|VZV|herp/i.test(cm.germ) && /Herpesviridae|CMV/.test(t)) n += 4;
+    for (const [inCase, inFiche] of KW) if (inCase.test(body) && inFiche.test(t)) n += 2;
+    return n;
+  };
+  related = fiches.map((f) => ({ f, n: score(f) })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3)
+    .map(({ f }) => ({ id: f.id, title: strip(f.data.title), fam: ficheFamily(f.data.part, f.data.subtitle, strip(f.data.title)) }));
+}
 ---
-<Base title={isChapter ? chapter.title : post.data.title} active="cases" page={isChapter ? 'cases' : 'case'} width="wide">
+<Base title={isChapter ? chapter.title : `${post.data.title} · ${heading}`} active="cases" page={isChapter ? 'cases' : 'case'} width="wide">
   <script define:vars={{ totalCases: caseOrder.length }}>
     document.body.setAttribute('data-total-cases', totalCases);
   </script>
@@ -78,7 +112,8 @@ const meta = isChapter ? await caseMeta() : {};
       </nav>
 
       <header class="case-head">
-        <h1 class="case-h1">{post.data.title}</h1>
+        <span class="case-num">{label}{cm?.session && cm.session !== 'Autres sources' ? ` · ${cm.session}` : ''}</span>
+        <h1 class="case-h1" set:html={germText(heading)} />
         <div class="case-meta">
           {casePart && <span class="chip"><Fragment set:html={partBadge(casePart.slug, 'sm')} />{casePart.roman} · {casePart.title}</span>}
           {caseChapter && <span class="chip plain">{caseChapter.title}</span>}
@@ -88,9 +123,27 @@ const meta = isChapter ? await caseMeta() : {};
 
       <div class="progress-actions" id="case-actions"></div>
 
-      <div class="case-content">
-        <Content />
+      <div class="case-layout">
+        <div class="case-content" data-kind={kind}>
+          <Content />
+        </div>
+        <aside class="q-panel" id="q-panel" hidden aria-label="Questions et réponses"></aside>
       </div>
+
+      {related.length > 0 && (
+        <section class="related">
+          <h2 class="related-h">Pour aller plus loin</h2>
+          <div class="related-list">
+            {related.map((f) => (
+              <a class="related-item" href={`${BASE}/fiches/${f.id}/`}>
+                <Fragment set:html={famBadge(f.fam)} />
+                <span><small>Fiche de cours</small><b set:html={germText(f.title)} /></span>
+                <Fragment set:html={icon('arrow')} />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
 
       <nav class="case-pager">
         {prev ? (
@@ -100,6 +153,16 @@ const meta = isChapter ? await caseMeta() : {};
           <a class="next" href={caseUrl(next)}><span class="cp-dir">Suivant →</span>{tileLabel(next)}</a>
         ) : <span></span>}
       </nav>
+
+      <div class="case-bar" id="case-bar">
+        {prev ? <a class="cb-nav" href={caseUrl(prev)} aria-label={`Cas précédent : ${tileLabel(prev)}`}><Fragment set:html={icon('prev')} /><span>Précédent</span></a> : <span class="cb-nav" aria-hidden="true"></span>}
+        <div class="cb-rate" role="group" aria-label="Évaluer ce cas">
+          <button type="button" data-v="ok" class="se-ok" aria-label="Trouvé" title="Trouvé"><Fragment set:html={icon('check-circle')} /></button>
+          <button type="button" data-v="mid" class="se-mid" aria-label="Partiel" title="Partiel"><Fragment set:html={icon('partial')} /></button>
+          <button type="button" data-v="ko" class="se-ko" aria-label="Raté" title="Raté"><Fragment set:html={icon('x-circle')} /></button>
+        </div>
+        {next ? <a class="cb-nav next" href={caseUrl(next)} aria-label={`Cas suivant : ${tileLabel(next)}`}><span>Suivant</span><Fragment set:html={icon('next')} /></a> : <span class="cb-nav" aria-hidden="true"></span>}
+      </div>
     </div>
   )}
 </Base>

@@ -139,10 +139,206 @@ import { germText } from '../lib/germs.js';
     { v: 'ko', ic: 'x-circle', l: 'Raté', sub: 'À revoir' }
   ];
   var RATING_IC = { ok: 'check-circle', mid: 'partial', ko: 'x-circle' };
+  // note globale d'un cas (bloc d'auto-évaluation, barre du bas, notes par question)
+  function rateCase(key, v) {
+    var x = extra(); x.rating[key] = v; saveExtra(x);
+    setDone(key);
+    scheduleReview(key, v);
+    document.dispatchEvent(new CustomEvent('mc:rated'));
+    var nx = document.querySelector('.case-pager a.next');
+    if (nx) nx.classList.add('pulse');
+  }
+
+  /* ---- réponses par question : repère les questions de l'énoncé et les réponses numérotées du corrigé */
+  function numOf(txt) {
+    var m = (txt || '').trim().match(/^(?:Q\s*)?(\d{1,2}|[a-hA-H])\s*(?:[.)\-:]|\s:)/);
+    if (!m) return 0;
+    return /\d/.test(m[1]) ? parseInt(m[1], 10) : m[1].toLowerCase().charCodeAt(0) - 96;
+  }
+  function findQuestions(nodes) {
+    var out = [], seen = {}, loose = [];
+    function add(n, el, txt) {
+      if (!n) { loose.push({ el: el, text: txt.trim() }); return; }
+      if (!seen[n]) { seen[n] = 1; out.push({ n: n, el: el, text: txt.trim() }); }
+    }
+    nodes.forEach(function (el) {
+      var tag = el.tagName;
+      if (tag === 'OL') {
+        var st = parseInt(el.getAttribute('start') || '1', 10);
+        var lis = Array.prototype.slice.call(el.children);
+        var mostlyQ = lis.filter(function (li) { return /\?/.test(li.textContent || ''); }).length >= lis.length / 2;
+        lis.forEach(function (li, i) { var t = li.textContent || ''; if (/\?/.test(t) || (mostlyQ && t.trim().length > 15)) add(st + i, li, t); });
+      } else if (tag === 'UL') {
+        Array.prototype.forEach.call(el.children, function (li) { var t = li.textContent || ''; if (/\?/.test(t)) add(numOf(t), li, t.replace(/^\s*Q\s*\d+\s*[:.)-]\s*/i, '')); });
+      } else if (/^(P|H3|H4)$/.test(tag)) {
+        var t = el.textContent || '';
+        if (/\?/.test(t)) add(numOf(t), el, t.replace(/^\s*(?:Q\s*)?(?:\d+|[a-hA-H])\s*[:.)-]\s*/, ''));
+      }
+    });
+    // questions sans numéro (« Interprétation ? » répété) : numérotées dans l'ordre
+    if (out.length < 2 && loose.length >= 2) return loose.map(function (q, i) { return { n: i + 1, el: q.el, text: q.text }; });
+    return out;
+  }
+  function findAnswers(nodes) {
+    var segs = {}, cur = null, last = 0;
+    nodes.forEach(function (el) {
+      if (el.classList && (el.classList.contains('self-eval') || el.classList.contains('cg-tabs'))) return;
+      if (el.tagName === 'OL' && !cur) {
+        var st = parseInt(el.getAttribute('start') || '1', 10);
+        if (st === last + 1 || (last === 0 && st === 1)) {
+          Array.prototype.forEach.call(el.children, function (li, i) { segs[st + i] = [li]; last = st + i; });
+          return;
+        }
+      }
+      var n = /^(P|H3|H4|H5)$/.test(el.tagName) ? numOf(el.textContent) : 0;
+      if (n && n > last) { cur = segs[n] = [el]; last = n; return; }
+      if (cur) cur.push(el);
+    });
+    return segs;
+  }
+  function setupQuestions(article, pre, answerNodes, key) {
+    var qs = findQuestions(pre);
+    // plusieurs sources possibles (corrigé officiel, compléments) : garder la plus fournie
+    var segs = (answerNodes[0] && answerNodes[0].length !== undefined ? answerNodes : [answerNodes]).map(findAnswers).map(function (sg) {
+      var len = 0; qs.forEach(function (q) { (sg[q.n] || []).forEach(function (el) { len += (el.textContent || '').trim().length; }); });
+      return { sg: sg, len: len };
+    }).sort(function (a, b) { return b.len - a.len; })[0].sg;
+    var matched = qs.filter(function (q) { return segs[q.n]; });
+    if (qs.length < 2 || matched.length < 2 || matched.length < qs.length * 0.5) return false;
+    var panel = document.getElementById('q-panel');
+    function qr() { var x = extra(); x.qr = x.qr || {}; return x.qr[key] || {}; }
+    function setQr(n, v) {
+      var x = extra(); x.qr = x.qr || {}; x.qr[key] = x.qr[key] || {}; x.qr[key][n] = v; saveExtra(x);
+      var all = matched.every(function (q) { return x.qr[key][q.n]; });
+      if (all) {
+        var vals = matched.map(function (q) { return x.qr[key][q.n]; });
+        var overall = vals.indexOf('ko') !== -1 ? 'ko' : vals.every(function (v2) { return v2 === 'ok'; }) ? 'ok' : 'mid';
+        rateCase(key, overall);
+        toast('Toutes les questions sont notées : cas évalué « ' + (overall === 'ok' ? 'Trouvé' : overall === 'mid' ? 'Partiel' : 'Raté') + ' »');
+      }
+      paintQ();
+    }
+    function block(q) {
+      var wrap = document.createElement('div');
+      wrap.className = 'qa';
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'qa-btn'; btn.setAttribute('aria-expanded', 'false');
+      btn.innerHTML = icon('eye') + '<span>Voir la réponse ' + q.n + '</span>';
+      var ans = document.createElement('div');
+      ans.className = 'qa-ans'; ans.hidden = true;
+      segs[q.n].forEach(function (node) { var c = node.cloneNode(true); if (c.tagName === 'LI') { var d = document.createElement('div'); d.innerHTML = c.innerHTML; c = d; } ans.appendChild(c); });
+      var rate = document.createElement('div');
+      rate.className = 'qa-rate'; rate.dataset.n = q.n;
+      RATINGS.forEach(function (rt) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'qa-r se-' + rt.v; b.dataset.v = rt.v;
+        b.innerHTML = icon(rt.ic) + '<span>' + rt.l + '</span>';
+        b.addEventListener('click', function () { setQr(q.n, rt.v); });
+        rate.appendChild(b);
+      });
+      ans.appendChild(rate);
+      btn.addEventListener('click', function () {
+        ans.hidden = !ans.hidden;
+        btn.setAttribute('aria-expanded', String(!ans.hidden));
+        btn.querySelector('span').textContent = (ans.hidden ? 'Voir la réponse ' : 'Masquer la réponse ') + q.n;
+      });
+      wrap.appendChild(btn); wrap.appendChild(ans);
+      return wrap;
+    }
+    // panneau (bureau)
+    var head = document.createElement('div');
+    head.className = 'qp-head';
+    head.innerHTML = '<b>Questions</b><span class="qp-prog"></span>';
+    panel.appendChild(head);
+    qs.forEach(function (q) {
+      var it = document.createElement('div');
+      it.className = 'qp-item';
+      var t = document.createElement('p');
+      t.className = 'qp-q';
+      t.innerHTML = '<span class="qp-n">' + q.n + '</span>';
+      t.appendChild(document.createTextNode(q.text.length > 220 ? q.text.slice(0, 220) + '…' : q.text));
+      it.appendChild(t);
+      if (segs[q.n]) it.appendChild(block(q));
+      panel.appendChild(it);
+    });
+    panel.hidden = false;
+    article.parentNode.classList.add('has-panel');
+    // sous chaque question (téléphone, tablette)
+    matched.forEach(function (q) { var b = block(q); b.classList.add('qa-inline'); q.el.appendChild(b); });
+    function paintQ() {
+      var r = qr(), n = 0;
+      document.querySelectorAll('.qa-rate').forEach(function (row) {
+        var v = r[row.dataset.n];
+        row.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === v); });
+      });
+      matched.forEach(function (q) { if (r[q.n]) n++; });
+      head.querySelector('.qp-prog').textContent = n + ' / ' + matched.length + ' notées';
+    }
+    paintQ();
+    return true;
+  }
+
+  /* ---- onglets « Corrigé officiel / Corrigé détaillé » quand le cas a une partie « Compléments » */
+  function corrigeTabs(body, kindLabel) {
+    var kids = Array.prototype.slice.call(body.children);
+    var at = -1;
+    kids.forEach(function (k, i) { if (at === -1 && /^H[34]$/.test(k.tagName) && /^\s*compl[ée]ments/i.test(k.textContent || '')) at = i; });
+    if (at <= 0) return null;
+    var p1 = document.createElement('div'), p2 = document.createElement('div');
+    p1.className = 'cg-pane'; p2.className = 'cg-pane'; p2.hidden = true;
+    kids.slice(0, at).forEach(function (k) { p1.appendChild(k); });
+    kids.slice(at + 1).forEach(function (k) { p2.appendChild(k); });
+    kids[at].remove();
+    var tabs = document.createElement('div');
+    tabs.className = 'seg cg-tabs'; tabs.setAttribute('role', 'tablist');
+    [[kindLabel, p1], ['Corrigé détaillé', p2]].forEach(function (t, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = t[0];
+      if (!i) { b.classList.add('on'); b.setAttribute('aria-selected', 'true'); }
+      b.addEventListener('click', function () {
+        tabs.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); });
+        b.classList.add('on'); b.setAttribute('aria-selected', 'true');
+        p1.hidden = t[1] !== p1; p2.hidden = t[1] !== p2;
+      });
+      tabs.appendChild(b);
+    });
+    body.appendChild(tabs); body.appendChild(p1); body.appendChild(p2);
+    return { official: p1, detailed: p2 };
+  }
+
+  /* ---- barre du bas (téléphone) */
+  function setupCaseBar(key, hasCorrige) {
+    var bar = document.getElementById('case-bar');
+    if (!bar) return;
+    document.body.classList.add('has-case-bar');
+    var rate = bar.querySelector('.cb-rate');
+    if (!hasCorrige) { rate.hidden = true; return; }
+    function paintBar() { var r = extra().rating[key]; rate.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === r); }); }
+    rate.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        rateCase(key, b.dataset.v);
+        toast('Cas évalué « ' + b.getAttribute('aria-label') + ' » — ' + (nextReviewLabel(key) || 'terminé'));
+      });
+    });
+    document.addEventListener('mc:rated', paintBar);
+    paintBar();
+  }
+
+  /* ---- tableaux larges : indication de défilement */
+  function setupTables(root) {
+    root.querySelectorAll('.tbl-x').forEach(function (w) {
+      function check() { w.classList.toggle('scrolls', w.scrollWidth > w.clientWidth + 4); w.classList.toggle('at-end', w.scrollLeft + w.clientWidth >= w.scrollWidth - 4); }
+      w.addEventListener('scroll', check, { passive: true });
+      addEventListener('resize', check);
+      check();
+    });
+  }
+
   function setupCase() {
     var article = document.querySelector('.case-content');
     if (!article || !isCasePage()) return;
     var key = pageKey();
+    setupTables(article);
     article.querySelectorAll('h3').forEach(function (h3) {
       var txt = (h3.textContent || '').trim();
       for (var i = 0; i < H3_ICONS.length; i++) {
@@ -155,13 +351,16 @@ import { germText } from '../lib/germs.js';
     for (var i = 0; i < kids.length; i++) {
       if (/^H[2-4]$/.test(kids[i].tagName) && /corrig/i.test(kids[i].textContent || '')) { idx = i; break; }
     }
+    setupCaseBar(key, idx !== -1);
     if (idx === -1) return;
+    var kind = article.getAttribute('data-kind') || '';
+    var kindLabel = kind === 'proposé' ? 'Corrigé proposé' : 'Corrigé officiel';
     var details = document.createElement('details');
     details.className = 'corrige';
     var summary = document.createElement('summary');
     summary.className = 'corrige-summary';
     summary.innerHTML = '<span class="corrige-icon">' + icon('cases') + '</span>' +
-      '<span class="corrige-text"><span class="corrige-label">Afficher le corrigé</span>' +
+      '<span class="corrige-text"><span class="corrige-label">Afficher le corrigé</span>' + (kind ? '<span class="cg-kind">' + (kind === 'proposé' ? 'proposé par l\'auteur' : 'officiel') + '</span>' : '') +
       '<span class="corrige-hint">Répondez d\'abord aux questions, puis vérifiez · touche <kbd>C</kbd></span></span>' +
       '<span class="corrige-arrow">' + icon('chevron') + '</span>';
     var body = document.createElement('div');
@@ -171,6 +370,10 @@ import { germText } from '../lib/germs.js';
     var moved = kids.slice(idx);
     moved[0].parentNode.insertBefore(details, moved[0]);
     moved.forEach(function (el) { body.appendChild(el); });
+    var pre = kids.slice(0, idx);
+    var panes = corrigeTabs(body, kindLabel);
+    var list = function (el) { return Array.prototype.slice.call(el.children); };
+    setupQuestions(article, pre, panes ? [list(panes.official), list(panes.detailed)] : [list(body)], key);
 
     // auto-évaluation à la fin du corrigé
     var ev = document.createElement('div');
@@ -188,18 +391,12 @@ import { germText } from '../lib/germs.js';
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'se-btn se-' + r.v; b.dataset.v = r.v;
       b.innerHTML = '<span class="se-ic">' + icon(r.ic) + '</span><b>' + r.l + '</b><small>' + r.sub + '</small>';
-      b.addEventListener('click', function () {
-        var x = extra(); x.rating[key] = r.v; saveExtra(x);
-        setDone(key);
-        scheduleReview(key, r.v);
-        paint();
-        var nx = document.querySelector('.case-pager a.next');
-        if (nx) nx.classList.add('pulse');
-      });
+      b.addEventListener('click', function () { rateCase(key, r.v); });
       row.appendChild(b);
     });
     body.appendChild(ev);
     paint();
+    document.addEventListener('mc:rated', paint);
 
     details.addEventListener('toggle', function () {
       body.classList.toggle('corrige-reveal', details.open);
